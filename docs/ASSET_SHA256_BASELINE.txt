@@ -1,0 +1,14 @@
+153bb0ff391dbcd816acb2f22cec30e212f65fffd6477ed903a20783cfbc2e3a  app/src/main/assets/game/models/01_CARS/mid-engine-supercar.glb
+7b1cc870a6ca7a253f28ac847ba79116f781fb5a11d352aa9888b86d81d6b3e8  app/src/main/assets/game/models/02_CHARACTERS/casual-man.glb
+dcecb2e71d02587e9e62af237838832e084d14c9a6c2e590caa6591781f55467  app/src/main/assets/game/models/03_ROADS/road-segment.glb
+6c66d9bd37faeabbe44767e9f308027a6ba36ff61f1280ddd83f48ed1c763687  app/src/main/assets/game/models/04_INTERSECTIONS/road-intersection-4way.glb
+d0f7fccecfd3646dadf9b206301701f8178dc499084a55c069b350e0a8289bc6  app/src/main/assets/game/models/05_BUILDINGS/small-retail-shop-building.glb
+2f53f6811048563b27c0f280b48040fe80701c83c49730293252dc5c6b9ab803  app/src/main/assets/game/models/06_TRAFFIC_LIGHTS/traffic-light.glb
+68cc8b7e67065bc365724c4535ad6a7eb6a2a3d911ef279978a8adda5b82f0ef  app/src/main/assets/game/models/07_STREET_LIGHTS/street-light.glb
+7003ac414677041b98d8e72e7a7c057ea353261fe1cb8caca9b8faccd2e937d1  app/src/main/assets/game/models/08_BUS_STOPS/bus-stop-shelter.glb
+02ff8775fc742e86dc514d2331525404cd541b4cd3ce8aed443f2046da91c203  app/src/main/assets/game/models/09_TREES/palm-tree.glb
+2a9b359798a79f5334507c6e8f3c5146f3297370c991cb48e0494f1218b17363  app/src/main/assets/game/models/10_PUBLIC_TRANSPORT/angkot-minivan.glb
+e24fdf635985fabcd82afd75c2a5e21f001ca081b50ea0276272cdef4865b1dc  app/src/main/assets/game/models/11_SECOND_VEHICLE/black-suv.glb
+60f7fec2c35fc46b848d99da4c67f43213eea6d8464aa05ac683ffacf2a576d7  app/src/main/assets/game/models/12_PEDESTRIANS/casual-walker.glb
+4b860de8401d6c1d0f7e2ab138b10e042991b48bb2e24fd4abe90d3a6e687003  app/src/main/assets/game/models/13_PETROL_STATION/petrol-station.glb
+0ae45123e685722a3838b3e510179c8e13e61b351b17d04978de95fb579a728c  app/src/main/assets/game/models/14_ROAD_SIGNS/traffic-sign-set.glb

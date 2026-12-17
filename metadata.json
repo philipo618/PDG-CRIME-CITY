@@ -1,0 +1,8 @@
+{
+  "name": "PDG Crime City",
+  "description": "Mission-driven native Android 3D open-world Tanzanian urban crime action and driving game built with Kotlin, Jetpack Compose, and Google Filament.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
