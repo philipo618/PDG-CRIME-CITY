@@ -109,7 +109,9 @@ data class PedestrianRoute(
     val endZ: Float,
     val speed: Float,
     val scale: Float,
-    val yawOffsetDeg: Float
+    val yawOffsetDeg: Float,
+    val pairPartnerIndex: Int? = null,
+    val isCrosswalkRoute: Boolean = false
 )
 
 data class FuelZone(val x: Float, val z: Float, val radius: Float)
@@ -673,6 +675,117 @@ object CityWorldLayout {
         }
     }
 
+    // Phase 2 living street furniture, parked vehicles, bollards, market duka stalls, benches & planters
+    val parkedCars: List<SurfacePatchPlacement> by lazy {
+        listOf(
+            SurfacePatchPlacement(-74.2f, -72.8f, 0f, 1.0f),
+            SurfacePatchPlacement(-68.6f, -72.8f, 180f, 1.0f),
+            SurfacePatchPlacement(17.2f, -11.5f, 0f, 1.0f),
+            SurfacePatchPlacement(24.6f, -11.5f, 0f, 1.0f),
+            SurfacePatchPlacement(27.8f, 71.8f, 180f, 1.0f),
+            SurfacePatchPlacement(34.2f, 71.8f, 180f, 1.0f),
+            SurfacePatchPlacement(50.2f, 73.5f, 0f, 1.0f),
+            SurfacePatchPlacement(56.6f, 73.5f, 0f, 1.0f),
+            SurfacePatchPlacement(-33.4f, -49.2f, 90f, 1.0f),
+            SurfacePatchPlacement(49.2f, -33.4f, 0f, 1.0f),
+            SurfacePatchPlacement(-49.2f, 33.4f, 180f, 1.0f),
+            SurfacePatchPlacement(33.4f, 49.2f, 270f, 1.0f)
+        )
+    }
+
+    val streetBenches: List<SurfacePatchPlacement> by lazy {
+        listOf(
+            SurfacePatchPlacement(-89.8f, -28.0f, 270f, 1.0f),
+            SurfacePatchPlacement(-89.8f, -10.0f, 270f, 1.0f),
+            SurfacePatchPlacement(-89.8f, 16.0f, 270f, 1.0f),
+            SurfacePatchPlacement(-89.8f, 34.0f, 270f, 1.0f),
+            SurfacePatchPlacement(-20.0f, -34.0f, 180f, 1.0f),
+            SurfacePatchPlacement(26.0f, -34.0f, 180f, 1.0f),
+            SurfacePatchPlacement(-20.0f, 34.0f, 0f, 1.0f),
+            SurfacePatchPlacement(26.0f, 34.0f, 0f, 1.0f),
+            SurfacePatchPlacement(-55.0f, -7.8f, 0f, 1.0f),
+            SurfacePatchPlacement(55.0f, -7.8f, 0f, 1.0f)
+        )
+    }
+
+    val streetWasteBins: List<SurfacePatchPlacement> by lazy {
+        listOf(
+            SurfacePatchPlacement(-89.8f, -25.8f, 270f, 1.0f),
+            SurfacePatchPlacement(-89.8f, 18.2f, 270f, 1.0f),
+            SurfacePatchPlacement(-18.2f, -34.0f, 180f, 1.0f),
+            SurfacePatchPlacement(24.2f, -34.0f, 180f, 1.0f),
+            SurfacePatchPlacement(-18.2f, 34.0f, 0f, 1.0f),
+            SurfacePatchPlacement(-53.2f, -7.8f, 0f, 1.0f),
+            SurfacePatchPlacement(53.2f, -7.8f, 0f, 1.0f),
+            SurfacePatchPlacement(7.8f, -16.0f, 90f, 1.0f)
+        )
+    }
+
+    val marketStalls: List<SurfacePatchPlacement> by lazy {
+        listOf(
+            SurfacePatchPlacement(14.5f, -33.2f, 180f, 1.0f),
+            SurfacePatchPlacement(26.5f, -23.5f, 270f, 1.0f),
+            SurfacePatchPlacement(-76.8f, -18.0f, 270f, 1.0f),
+            SurfacePatchPlacement(-76.8f, 20.0f, 270f, 1.0f),
+            SurfacePatchPlacement(-16.0f, 7.6f, 0f, 1.0f),
+            SurfacePatchPlacement(16.0f, -7.6f, 180f, 1.0f)
+        )
+    }
+
+    val planterBoxes: List<SurfacePatchPlacement> by lazy {
+        listOf(
+            SurfacePatchPlacement(-7.6f, -9.2f, 0f, 1.0f),
+            SurfacePatchPlacement(7.6f, -9.2f, 0f, 1.0f),
+            SurfacePatchPlacement(-7.6f, 9.2f, 0f, 1.0f),
+            SurfacePatchPlacement(7.6f, 9.2f, 0f, 1.0f),
+            SurfacePatchPlacement(-34.2f, -8.5f, 90f, 1.0f),
+            SurfacePatchPlacement(34.2f, -8.5f, 90f, 1.0f),
+            SurfacePatchPlacement(-34.2f, 8.5f, 90f, 1.0f),
+            SurfacePatchPlacement(34.2f, 8.5f, 90f, 1.0f)
+        )
+    }
+
+    val billboards: List<SurfacePatchPlacement> by lazy {
+        listOf(
+            SurfacePatchPlacement(-8.5f, -49.5f, 180f, 1.0f),
+            SurfacePatchPlacement(49.5f, 8.5f, 270f, 1.0f),
+            SurfacePatchPlacement(-49.5f, -49.5f, 135f, 1.0f),
+            SurfacePatchPlacement(49.5f, 49.5f, 315f, 1.0f)
+        )
+    }
+
+    val c2Bollards: List<WorldPropPlacement> by lazy {
+        val spots = listOf(
+            -6.5f to -6.5f, 6.5f to -6.5f, -6.5f to 6.5f, 6.5f to 6.5f,
+            -35.2f to -6.5f, 35.2f to -6.5f, -35.2f to 6.5f, 35.2f to 6.5f,
+            -89.5f to -36.0f, -89.5f to -20.0f, -89.5f to 20.0f, -89.5f to 36.0f
+        )
+        spots.map { (x, z) ->
+            WorldPropPlacement(
+                relativePath = "game/models/phase2/prop_bollard.glb",
+                x = x,
+                y = 0.0f,
+                z = z,
+                yawDeg = 0f,
+                scale = 0.92f,
+                colliderHalfWidth = 0.22f,
+                colliderHalfDepth = 0.22f,
+                isLowDetailOptional = true
+            )
+        }
+    }
+
+    val c2AcUnits: List<WorldPropPlacement> by lazy {
+        listOf(
+            WorldPropPlacement("game/models/phase2/prop_ac_unit.glb", -16.8f, 1.6f, -29.8f, 180f, 0.95f, isLowDetailOptional = true),
+            WorldPropPlacement("game/models/phase2/prop_ac_unit.glb", 17.5f, 1.6f, -29.6f, 180f, 0.95f, isLowDetailOptional = true),
+            WorldPropPlacement("game/models/phase2/prop_ac_unit.glb", -16.2f, 1.6f, 14.5f, 0f, 0.95f, isLowDetailOptional = true),
+            WorldPropPlacement("game/models/phase2/prop_ac_unit.glb", -58.5f, 1.6f, -27.5f, 180f, 0.95f, isLowDetailOptional = true),
+            WorldPropPlacement("game/models/phase2/prop_ac_unit.glb", 58.2f, 1.6f, -29.6f, 180f, 0.95f, isLowDetailOptional = true),
+            WorldPropPlacement("game/models/phase2/prop_ac_unit.glb", -25.8f, 1.6f, 29.2f, 0f, 0.95f, isLowDetailOptional = true)
+        )
+    }
+
     val allSolidColliders: List<WorldPropPlacement> by lazy {
         buildings + busStops + palmTrees
     }
@@ -718,6 +831,86 @@ object CityWorldLayout {
                         halfDepth = p.colliderHalfDepth,
                         yawDeg = p.yawDeg,
                         surfaceHardness = 0.85f
+                    )
+                )
+            }
+            parkedCars.forEachIndexed { idx, p ->
+                add(
+                    ObbShape(
+                        id = "parked_car_$idx",
+                        layer = CollisionLayer.BARRIER,
+                        centerX = p.x,
+                        centerZ = p.z,
+                        halfWidth = 0.96f * p.scale,
+                        halfDepth = 2.08f * p.scale,
+                        yawDeg = p.yawDeg,
+                        surfaceHardness = 0.90f
+                    )
+                )
+            }
+            marketStalls.forEachIndexed { idx, p ->
+                add(
+                    ObbShape(
+                        id = "market_stall_$idx",
+                        layer = CollisionLayer.ROADSIDE_POLE,
+                        centerX = p.x,
+                        centerZ = p.z,
+                        halfWidth = 1.42f,
+                        halfDepth = 0.72f,
+                        yawDeg = p.yawDeg,
+                        surfaceHardness = 0.65f
+                    )
+                )
+            }
+            planterBoxes.forEachIndexed { idx, p ->
+                add(
+                    ObbShape(
+                        id = "planter_$idx",
+                        layer = CollisionLayer.ROADSIDE_POLE,
+                        centerX = p.x,
+                        centerZ = p.z,
+                        halfWidth = 0.95f,
+                        halfDepth = 0.48f,
+                        yawDeg = p.yawDeg,
+                        surfaceHardness = 0.85f
+                    )
+                )
+            }
+            streetBenches.forEachIndexed { idx, p ->
+                add(
+                    ObbShape(
+                        id = "bench_$idx",
+                        layer = CollisionLayer.ROADSIDE_POLE,
+                        centerX = p.x,
+                        centerZ = p.z,
+                        halfWidth = 0.90f,
+                        halfDepth = 0.35f,
+                        yawDeg = p.yawDeg,
+                        surfaceHardness = 0.75f
+                    )
+                )
+            }
+            c2Bollards.forEachIndexed { idx, p ->
+                add(
+                    CylinderShape(
+                        id = "bollard_$idx",
+                        layer = CollisionLayer.ROADSIDE_POLE,
+                        centerX = p.x,
+                        centerZ = p.z,
+                        radius = 0.24f,
+                        surfaceHardness = 0.95f
+                    )
+                )
+            }
+            billboards.forEachIndexed { idx, p ->
+                add(
+                    CylinderShape(
+                        id = "billboard_$idx",
+                        layer = CollisionLayer.ROADSIDE_POLE,
+                        centerX = p.x,
+                        centerZ = p.z,
+                        radius = 0.35f,
+                        surfaceHardness = 0.95f
                     )
                 )
             }
@@ -795,13 +988,37 @@ object CityWorldLayout {
         }
     }
 
+    // 22 diverse Phase 2 pedestrians (men & women, Kitenge/urban/coastal/office, chatting pairs, and crosswalks)
     val pedestrianRoutes: List<PedestrianRoute> = listOf(
-        PedestrianRoute("game/models/02_CHARACTERS/casual-man.glb", "game/models/02_CHARACTERS/casual-man.glb", -28f, -33.5f, -12f, -33.5f, 1.4f, 1.0f, 90f),
-        PedestrianRoute("game/models/02_CHARACTERS/casual-man.glb", "game/models/02_CHARACTERS/casual-man.glb", 12f, -33.5f, 30f, -33.5f, 1.5f, 1.0f, 90f),
-        PedestrianRoute("game/models/02_CHARACTERS/casual-man.glb", "game/models/02_CHARACTERS/casual-man.glb", -28f, 33.5f, -12f, 33.5f, 1.3f, 1.0f, 90f),
-        PedestrianRoute("game/models/12_PEDESTRIANS/casual-walker.glb", "game/models/02_CHARACTERS/casual-man.glb", 14f, 33.5f, 31f, 33.5f, 1.35f, 1.0f, 0f),
-        PedestrianRoute("game/models/02_CHARACTERS/casual-man.glb", "game/models/02_CHARACTERS/casual-man.glb", -70f, -33.5f, -50f, -33.5f, 1.3f, 1.0f, 90f),
-        PedestrianRoute("game/models/12_PEDESTRIANS/casual-walker.glb", "game/models/02_CHARACTERS/casual-man.glb", 52f, -33.5f, 70f, -33.5f, 1.4f, 1.0f, 0f)
+        // Pair 0 & 1 chatting in Downtown CBD
+        PedestrianRoute("game/models/phase2/ped_male_urban.glb", "game/models/02_CHARACTERS/casual-man.glb", -28f, -33.5f, -12f, -33.5f, 1.35f, 1.0f, 90f, pairPartnerIndex = 1),
+        PedestrianRoute("game/models/phase2/ped_female_office.glb", "game/models/02_CHARACTERS/casual-man.glb", -12f, -34.2f, -28f, -34.2f, 1.30f, 0.96f, 270f, pairPartnerIndex = 0),
+        // Market District walkers & shoppers
+        PedestrianRoute("game/models/phase2/ped_female_kitenge.glb", "game/models/02_CHARACTERS/casual-man.glb", 10f, -33.5f, 32f, -33.5f, 1.28f, 0.97f, 90f, pairPartnerIndex = 3),
+        PedestrianRoute("game/models/phase2/ped_male_coastal.glb", "game/models/02_CHARACTERS/casual-man.glb", 32f, -34.2f, 10f, -34.2f, 1.32f, 1.0f, 270f, pairPartnerIndex = 2),
+        // Old Town & Southern promenades
+        PedestrianRoute("game/models/phase2/ped_male_urban.glb", "game/models/02_CHARACTERS/casual-man.glb", -30f, 33.5f, -10f, 33.5f, 1.35f, 1.0f, 90f),
+        PedestrianRoute("game/models/phase2/ped_female_kitenge.glb", "game/models/02_CHARACTERS/casual-man.glb", 12f, 33.5f, 32f, 33.5f, 1.26f, 0.96f, 90f),
+        // Coco Beach Front promenade
+        PedestrianRoute("game/models/phase2/ped_male_coastal.glb", "game/models/02_CHARACTERS/casual-man.glb", -75f, -33.5f, -49f, -33.5f, 1.30f, 1.0f, 90f),
+        PedestrianRoute("game/models/phase2/ped_female_kitenge.glb", "game/models/02_CHARACTERS/casual-man.glb", -88f, -30f, -88f, 24f, 1.22f, 0.97f, 0f, pairPartnerIndex = 8),
+        PedestrianRoute("game/models/phase2/ped_male_coastal.glb", "game/models/02_CHARACTERS/casual-man.glb", -89f, 24f, -89f, -30f, 1.24f, 1.0f, 180f, pairPartnerIndex = 7),
+        // Masaki Suburbs & Samora Ave
+        PedestrianRoute("game/models/phase2/ped_female_office.glb", "game/models/02_CHARACTERS/casual-man.glb", 50f, -33.5f, 72f, -33.5f, 1.40f, 0.97f, 90f),
+        PedestrianRoute("game/models/phase2/ped_male_urban.glb", "game/models/02_CHARACTERS/casual-man.glb", -34f, -7.2f, -8f, -7.2f, 1.42f, 1.0f, 90f),
+        PedestrianRoute("game/models/phase2/ped_female_office.glb", "game/models/02_CHARACTERS/casual-man.glb", 8f, -7.2f, 34f, -7.2f, 1.36f, 0.96f, 90f),
+        PedestrianRoute("game/models/phase2/ped_male_coastal.glb", "game/models/02_CHARACTERS/casual-man.glb", -34f, 7.2f, -8f, 7.2f, 1.34f, 1.0f, 90f),
+        PedestrianRoute("game/models/phase2/ped_female_kitenge.glb", "game/models/02_CHARACTERS/casual-man.glb", 8f, 7.2f, 34f, 7.2f, 1.28f, 0.96f, 90f),
+        // Crosswalk Pedestrians (sync with traffic lights at central & boulevard crossings!)
+        PedestrianRoute("game/models/phase2/ped_male_urban.glb", "game/models/02_CHARACTERS/casual-man.glb", -7.2f, -7.5f, -7.2f, 7.5f, 1.45f, 1.0f, 0f, isCrosswalkRoute = true),
+        PedestrianRoute("game/models/phase2/ped_female_office.glb", "game/models/02_CHARACTERS/casual-man.glb", 7.2f, 7.5f, 7.2f, -7.5f, 1.42f, 0.96f, 180f, isCrosswalkRoute = true),
+        PedestrianRoute("game/models/phase2/ped_female_kitenge.glb", "game/models/02_CHARACTERS/casual-man.glb", -7.5f, -49.0f, 7.5f, -49.0f, 1.38f, 0.97f, 90f, isCrosswalkRoute = true),
+        PedestrianRoute("game/models/phase2/ped_male_coastal.glb", "game/models/02_CHARACTERS/casual-man.glb", -7.5f, 49.0f, 7.5f, 49.0f, 1.40f, 1.0f, 90f, isCrosswalkRoute = true),
+        // Airport & Industrial Docks
+        PedestrianRoute("game/models/phase2/ped_male_urban.glb", "game/models/02_CHARACTERS/casual-man.glb", 49f, 33.5f, 73f, 33.5f, 1.45f, 1.0f, 90f),
+        PedestrianRoute("game/models/phase2/ped_female_office.glb", "game/models/02_CHARACTERS/casual-man.glb", 49f, 7.2f, 73f, 7.2f, 1.38f, 0.96f, 90f),
+        PedestrianRoute("game/models/phase2/ped_female_kitenge.glb", "game/models/02_CHARACTERS/casual-man.glb", -74f, 7.2f, -49f, 7.2f, 1.32f, 0.97f, 90f),
+        PedestrianRoute("game/models/12_PEDESTRIANS/casual-walker.glb", "game/models/02_CHARACTERS/casual-man.glb", -7.2f, -74f, -7.2f, -50f, 1.35f, 1.0f, 0f)
     )
 
     // Left-hand traffic outer 5x5 city ring road loop

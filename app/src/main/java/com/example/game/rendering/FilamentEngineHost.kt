@@ -102,9 +102,9 @@ class FilamentEngineHost(
     private fun configureColorGrading() {
         colorGrading = ColorGrading.Builder()
             .toneMapper(com.google.android.filament.ToneMapper.ACES())
-            .contrast(1.06f)
-            .vibrance(1.09f)
-            .saturation(1.04f)
+            .contrast(1.10f)
+            .vibrance(1.12f)
+            .saturation(1.06f)
             .build(engine)
         view.colorGrading = colorGrading
     }
@@ -122,8 +122,8 @@ class FilamentEngineHost(
 
         keyLightEntity = EntityManager.get().create()
         LightManager.Builder(LightManager.Type.DIRECTIONAL)
-            .color(1.0f, 0.96f, 0.88f)
-            .intensity(if (isDaylightOutdoor) 118_000f else 108_000f)
+            .color(1.0f, 0.95f, 0.86f)
+            .intensity(if (isDaylightOutdoor) 86_000f else 102_000f)
             .direction(-0.45f, -0.82f, -0.36f)
             .castShadows(true)
             .shadowOptions(shadowOpts)
@@ -191,14 +191,14 @@ class FilamentEngineHost(
         val envTex = buildOutdoorAtmosphereCubemap(timeOfDay, weather)
         val skyIntensity = when (timeOfDay) {
             TimeOfDay.DAYLIGHT -> when (weather) {
-                WeatherMode.CLEAR -> 38_000f
-                WeatherMode.CLOUDY -> 28_000f
-                WeatherMode.LIGHT_RAIN -> 21_000f
+                WeatherMode.CLEAR -> 29_000f
+                WeatherMode.CLOUDY -> 23_000f
+                WeatherMode.LIGHT_RAIN -> 18_500f
             }
             TimeOfDay.SUNSET -> when (weather) {
-                WeatherMode.CLEAR -> 29_000f
-                WeatherMode.CLOUDY -> 22_000f
-                WeatherMode.LIGHT_RAIN -> 16_000f
+                WeatherMode.CLEAR -> 24_500f
+                WeatherMode.CLOUDY -> 19_000f
+                WeatherMode.LIGHT_RAIN -> 14_500f
             }
             TimeOfDay.NIGHT -> 7_500f
         }
@@ -211,28 +211,28 @@ class FilamentEngineHost(
 
         val (sh, iblIntensity) = when (timeOfDay) {
             TimeOfDay.DAYLIGHT -> floatArrayOf(
-                1.04f, 1.08f, 1.14f,
-                0.18f, 0.22f, 0.28f,
+                0.96f, 1.00f, 1.08f,
+                0.15f, 0.19f, 0.25f,
                 0f, 0f, 0f, 0f, 0f, 0f,
-                0.06f, 0.06f, 0.07f,
+                0.05f, 0.05f, 0.06f,
                 0f, 0f, 0f, 0f, 0f, 0f,
-                0f, 0f, 0f, 0.06f, 0.06f, 0.07f
+                0f, 0f, 0f, 0.05f, 0.05f, 0.06f
             ) to when (weather) {
-                WeatherMode.CLEAR -> 42_000f
-                WeatherMode.CLOUDY -> 34_000f
-                WeatherMode.LIGHT_RAIN -> 28_000f
+                WeatherMode.CLEAR -> 27_000f
+                WeatherMode.CLOUDY -> 23_000f
+                WeatherMode.LIGHT_RAIN -> 20_000f
             }
             TimeOfDay.SUNSET -> floatArrayOf(
-                1.15f, 0.88f, 0.72f,
-                0.24f, 0.16f, 0.14f,
+                1.08f, 0.82f, 0.66f,
+                0.22f, 0.15f, 0.13f,
                 0f, 0f, 0f, 0f, 0f, 0f,
-                0.07f, 0.05f, 0.04f,
+                0.06f, 0.05f, 0.04f,
                 0f, 0f, 0f, 0f, 0f, 0f,
-                0f, 0f, 0f, 0.07f, 0.05f, 0.04f
+                0f, 0f, 0f, 0.06f, 0.05f, 0.04f
             ) to when (weather) {
-                WeatherMode.CLEAR -> 33_000f
-                WeatherMode.CLOUDY -> 27_000f
-                WeatherMode.LIGHT_RAIN -> 22_000f
+                WeatherMode.CLEAR -> 26_000f
+                WeatherMode.CLOUDY -> 22_000f
+                WeatherMode.LIGHT_RAIN -> 18_500f
             }
             TimeOfDay.NIGHT -> floatArrayOf(
                 0.42f, 0.54f, 0.80f,
@@ -270,27 +270,27 @@ class FilamentEngineHost(
                     engine.lightManager.setDirection(keyInst, -0.45f, -0.82f, -0.36f)
                     when (weather) {
                         WeatherMode.CLEAR -> {
-                            engine.lightManager.setColor(keyInst, 1.0f, 0.96f, 0.88f)
-                            engine.lightManager.setIntensity(keyInst, 118_000f)
+                            engine.lightManager.setColor(keyInst, 1.0f, 0.95f, 0.86f)
+                            engine.lightManager.setIntensity(keyInst, 86_000f)
                         }
                         WeatherMode.CLOUDY -> {
-                            engine.lightManager.setColor(keyInst, 0.90f, 0.93f, 0.98f)
-                            engine.lightManager.setIntensity(keyInst, 78_000f)
+                            engine.lightManager.setColor(keyInst, 0.88f, 0.92f, 0.98f)
+                            engine.lightManager.setIntensity(keyInst, 64_000f)
                         }
                         WeatherMode.LIGHT_RAIN -> {
-                            engine.lightManager.setColor(keyInst, 0.78f, 0.85f, 0.95f)
-                            engine.lightManager.setIntensity(keyInst, 56_000f)
+                            engine.lightManager.setColor(keyInst, 0.76f, 0.84f, 0.94f)
+                            engine.lightManager.setIntensity(keyInst, 48_000f)
                         }
                     }
                 }
                 if (rimInst != 0) {
-                    engine.lightManager.setColor(rimInst, 0.40f, 0.78f, 1.0f)
+                    engine.lightManager.setColor(rimInst, 0.40f, 0.76f, 1.0f)
                     engine.lightManager.setIntensity(
                         rimInst,
                         when (weather) {
-                            WeatherMode.CLEAR -> 28_000f
-                            WeatherMode.CLOUDY -> 35_000f
-                            WeatherMode.LIGHT_RAIN -> 40_000f
+                            WeatherMode.CLEAR -> 22_000f
+                            WeatherMode.CLOUDY -> 28_000f
+                            WeatherMode.LIGHT_RAIN -> 32_000f
                         }
                     )
                 }
@@ -298,28 +298,28 @@ class FilamentEngineHost(
             TimeOfDay.SUNSET -> {
                 if (keyInst != 0) {
                     engine.lightManager.setDirection(keyInst, -0.70f, -0.34f, -0.62f)
-                    engine.lightManager.setColor(keyInst, 1.0f, 0.64f, 0.34f)
+                    engine.lightManager.setColor(keyInst, 1.0f, 0.62f, 0.32f)
                     val mult = when (weather) {
                         WeatherMode.CLEAR -> 1.0f
                         WeatherMode.CLOUDY -> 0.72f
                         WeatherMode.LIGHT_RAIN -> 0.56f
                     }
-                    engine.lightManager.setIntensity(keyInst, 92_000f * mult)
+                    engine.lightManager.setIntensity(keyInst, 78_000f * mult)
                 }
                 if (rimInst != 0) {
                     engine.lightManager.setColor(rimInst, 0.32f, 0.44f, 0.86f)
-                    engine.lightManager.setIntensity(rimInst, 34_000f)
+                    engine.lightManager.setIntensity(rimInst, 28_000f)
                 }
             }
             TimeOfDay.NIGHT -> {
                 if (keyInst != 0) {
                     engine.lightManager.setDirection(keyInst, -0.36f, -0.78f, -0.52f)
                     engine.lightManager.setColor(keyInst, 0.58f, 0.72f, 1.0f)
-                    engine.lightManager.setIntensity(keyInst, 24_000f)
+                    engine.lightManager.setIntensity(keyInst, 22_000f)
                 }
                 if (rimInst != 0) {
                     engine.lightManager.setColor(rimInst, 0.22f, 0.38f, 0.78f)
-                    engine.lightManager.setIntensity(rimInst, 18_000f)
+                    engine.lightManager.setIntensity(rimInst, 16_000f)
                 }
             }
         }
@@ -331,28 +331,28 @@ class FilamentEngineHost(
         if (!isDaylightOutdoor) return
         val (fogColor, density) = when (activeTimeOfDay) {
             TimeOfDay.DAYLIGHT -> when (activeWeather) {
-                WeatherMode.CLEAR -> floatArrayOf(0.58f, 0.75f, 0.90f) to 0.0068f
-                WeatherMode.CLOUDY -> floatArrayOf(0.54f, 0.60f, 0.66f) to 0.0115f
-                WeatherMode.LIGHT_RAIN -> floatArrayOf(0.36f, 0.43f, 0.51f) to 0.0175f
+                WeatherMode.CLEAR -> floatArrayOf(0.50f, 0.70f, 0.88f) to 0.0042f
+                WeatherMode.CLOUDY -> floatArrayOf(0.50f, 0.56f, 0.63f) to 0.0085f
+                WeatherMode.LIGHT_RAIN -> floatArrayOf(0.32f, 0.40f, 0.48f) to 0.0135f
             }
             TimeOfDay.SUNSET -> when (activeWeather) {
-                WeatherMode.CLEAR -> floatArrayOf(0.76f, 0.44f, 0.34f) to 0.0082f
-                WeatherMode.CLOUDY -> floatArrayOf(0.55f, 0.38f, 0.36f) to 0.0125f
-                WeatherMode.LIGHT_RAIN -> floatArrayOf(0.36f, 0.30f, 0.35f) to 0.0175f
+                WeatherMode.CLEAR -> floatArrayOf(0.74f, 0.42f, 0.32f) to 0.0060f
+                WeatherMode.CLOUDY -> floatArrayOf(0.52f, 0.36f, 0.34f) to 0.0098f
+                WeatherMode.LIGHT_RAIN -> floatArrayOf(0.34f, 0.28f, 0.33f) to 0.0145f
             }
-            TimeOfDay.NIGHT -> floatArrayOf(0.06f, 0.09f, 0.16f) to 0.011f
+            TimeOfDay.NIGHT -> floatArrayOf(0.05f, 0.08f, 0.15f) to 0.0090f
         }
         view.fogOptions = View.FogOptions().apply {
             enabled = true
-            distance = 32f
-            cutOffDistance = 320f
-            maximumOpacity = 0.70f
+            distance = 56f
+            cutOffDistance = 360f
+            maximumOpacity = 0.58f
             height = 0f
             heightFalloff = 1.4f
             color = fogColor
             this.density = density
-            inScatteringStart = 14f
-            inScatteringSize = 36f
+            inScatteringStart = 28f
+            inScatteringSize = 48f
             fogColorFromIbl = false
         }
     }
@@ -389,7 +389,7 @@ class FilamentEngineHost(
     }
 
     private fun buildOutdoorAtmosphereCubemap(timeOfDay: TimeOfDay, weather: WeatherMode): Texture {
-        val size = 16
+        val size = 64
         val tex = Texture.Builder()
             .width(size)
             .height(size)
@@ -401,63 +401,109 @@ class FilamentEngineHost(
         val (zenith, horizon, ground) = when (timeOfDay) {
             TimeOfDay.DAYLIGHT -> when (weather) {
                 WeatherMode.CLEAR -> Triple(
-                    floatArrayOf(0.20f, 0.50f, 0.88f),
-                    floatArrayOf(0.68f, 0.84f, 0.96f),
-                    floatArrayOf(0.22f, 0.24f, 0.23f)
-                )
-                WeatherMode.CLOUDY -> Triple(
-                    floatArrayOf(0.38f, 0.46f, 0.56f),
-                    floatArrayOf(0.64f, 0.68f, 0.72f),
+                    floatArrayOf(0.14f, 0.42f, 0.86f),
+                    floatArrayOf(0.56f, 0.78f, 0.94f),
                     floatArrayOf(0.20f, 0.22f, 0.22f)
                 )
+                WeatherMode.CLOUDY -> Triple(
+                    floatArrayOf(0.35f, 0.43f, 0.54f),
+                    floatArrayOf(0.60f, 0.65f, 0.70f),
+                    floatArrayOf(0.18f, 0.20f, 0.20f)
+                )
                 WeatherMode.LIGHT_RAIN -> Triple(
-                    floatArrayOf(0.22f, 0.29f, 0.38f),
-                    floatArrayOf(0.42f, 0.49f, 0.56f),
-                    floatArrayOf(0.14f, 0.16f, 0.17f)
+                    floatArrayOf(0.20f, 0.27f, 0.36f),
+                    floatArrayOf(0.40f, 0.46f, 0.54f),
+                    floatArrayOf(0.13f, 0.15f, 0.16f)
                 )
             }
             TimeOfDay.SUNSET -> Triple(
-                floatArrayOf(0.18f, 0.22f, 0.48f),
-                floatArrayOf(0.95f, 0.54f, 0.28f),
-                floatArrayOf(0.18f, 0.14f, 0.15f)
+                floatArrayOf(0.16f, 0.20f, 0.44f),
+                floatArrayOf(0.92f, 0.50f, 0.26f),
+                floatArrayOf(0.16f, 0.13f, 0.14f)
             )
             TimeOfDay.NIGHT -> Triple(
-                floatArrayOf(0.02f, 0.04f, 0.11f),
-                floatArrayOf(0.08f, 0.13f, 0.24f),
-                floatArrayOf(0.04f, 0.05f, 0.08f)
+                floatArrayOf(0.015f, 0.03f, 0.09f),
+                floatArrayOf(0.07f, 0.12f, 0.22f),
+                floatArrayOf(0.03f, 0.04f, 0.07f)
             )
         }
 
-        fun mix(a: FloatArray, b: FloatArray, t: Float, boost: Float = 0f): Triple<Int, Int, Int> {
+        fun cloudMask(fx: Float, fy: Float, seed: Float): Float {
+            val w1 = kotlin.math.sin((fx * 5.2f + seed).toDouble()).toFloat() *
+                kotlin.math.cos((fy * 4.4f - seed * 0.6f).toDouble()).toFloat()
+            val w2 = kotlin.math.sin((fx * 11.4f - fy * 6.8f).toDouble()).toFloat() * 0.45f
+            return ((w1 + w2) - 0.18f).coerceIn(0f, 1f)
+        }
+
+        fun mix(
+            a: FloatArray,
+            b: FloatArray,
+            t: Float,
+            sunBoost: Float = 0f,
+            cloudAmt: Float = 0f,
+            starAmt: Float = 0f
+        ): Triple<Int, Int, Int> {
             val k = t.coerceIn(0f, 1f)
-            val r = ((a[0] * (1f - k) + b[0] * k + boost).coerceIn(0f, 1f) * 255f).toInt()
-            val g = ((a[1] * (1f - k) + b[1] * k + boost * 0.72f).coerceIn(0f, 1f) * 255f).toInt()
-            val bl = ((a[2] * (1f - k) + b[2] * k + boost * 0.45f).coerceIn(0f, 1f) * 255f).toInt()
-            return Triple(r, g, bl)
+            var r = a[0] * (1f - k) + b[0] * k + sunBoost
+            var g = a[1] * (1f - k) + b[1] * k + sunBoost * 0.72f
+            var bl = a[2] * (1f - k) + b[2] * k + sunBoost * 0.45f
+            if (cloudAmt > 0f) {
+                val cwR = if (timeOfDay == TimeOfDay.SUNSET) 0.96f else 0.94f
+                val cwG = if (timeOfDay == TimeOfDay.SUNSET) 0.78f else 0.96f
+                val cwB = if (timeOfDay == TimeOfDay.SUNSET) 0.66f else 0.99f
+                r += (cwR - r) * cloudAmt
+                g += (cwG - g) * cloudAmt
+                bl += (cwB - bl) * cloudAmt
+            }
+            if (starAmt > 0f) {
+                r += starAmt
+                g += starAmt
+                bl += starAmt * 1.1f
+            }
+            return Triple(
+                (r.coerceIn(0f, 1f) * 255f).toInt(),
+                (g.coerceIn(0f, 1f) * 255f).toInt(),
+                (bl.coerceIn(0f, 1f) * 255f).toInt()
+            )
         }
 
         for (face in Texture.CubemapFace.entries) {
             val buf = ByteBuffer.allocateDirect(size * size * 3)
+            val faceSeed = face.ordinal * 1.37f
             for (y in 0 until size) {
                 for (x in 0 until size) {
+                    val u = x.toFloat() / (size - 1).toFloat()
+                    val v = y.toFloat() / (size - 1).toFloat()
                     val (r, g, b) = when (face) {
-                        Texture.CubemapFace.POSITIVE_Y -> mix(zenith, zenith, 0f)
+                        Texture.CubemapFace.POSITIVE_Y -> {
+                            val cm = if (timeOfDay != TimeOfDay.NIGHT && weather != WeatherMode.LIGHT_RAIN) {
+                                cloudMask(u, v, 0.4f) * (if (weather == WeatherMode.CLOUDY) 0.55f else 0.36f)
+                            } else 0f
+                            val star = if (timeOfDay == TimeOfDay.NIGHT && ((x * 73 + y * 139) % 97 == 0)) 0.75f else 0f
+                            mix(zenith, zenith, 0f, cloudAmt = cm, starAmt = star)
+                        }
                         Texture.CubemapFace.NEGATIVE_Y -> mix(ground, ground, 0f)
                         else -> {
-                            val v = y.toFloat() / (size - 1).toFloat()
                             val sunFaceBoost = if (
                                 (face == Texture.CubemapFace.NEGATIVE_Z || face == Texture.CubemapFace.NEGATIVE_X) &&
                                 timeOfDay != TimeOfDay.NIGHT &&
                                 weather == WeatherMode.CLEAR
                             ) {
-                                val dx = abs(x - size * 0.5f) / (size * 0.5f)
-                                val dy = abs(y - size * 0.42f) / (size * 0.42f)
+                                val dx = abs(u - 0.50f) * 2.0f
+                                val dy = abs(v - 0.38f) * 2.4f
                                 val dist = max(0f, 1f - (dx * dx + dy * dy))
-                                dist.pow(3f) * if (timeOfDay == TimeOfDay.SUNSET) 0.45f else 0.25f
+                                dist.pow(3.5f) * if (timeOfDay == TimeOfDay.SUNSET) 0.48f else 0.30f
                             } else 0f
 
+                            val cloudFade = if (v < 0.46f && timeOfDay != TimeOfDay.NIGHT && weather != WeatherMode.LIGHT_RAIN) {
+                                val band = 1f - abs(v - 0.25f) / 0.25f
+                                cloudMask(u, v, faceSeed) * band.coerceIn(0f, 1f) * if (weather == WeatherMode.CLOUDY) 0.52f else 0.34f
+                            } else 0f
+
+                            val star = if (timeOfDay == TimeOfDay.NIGHT && v < 0.42f && ((x * 59 + y * 107 + face.ordinal * 23) % 131 == 0)) 0.65f else 0f
+
                             if (v <= 0.52f) {
-                                mix(zenith, horizon, v / 0.52f, sunFaceBoost)
+                                mix(zenith, horizon, v / 0.52f, sunFaceBoost, cloudFade, star)
                             } else {
                                 mix(horizon, ground, (v - 0.52f) / 0.48f)
                             }

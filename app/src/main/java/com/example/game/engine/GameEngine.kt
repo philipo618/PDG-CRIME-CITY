@@ -119,7 +119,7 @@ class GameEngine(
     val policeManager = PolicePursuitManager()
     val worldManager = WorldEnvironmentManager()
     val trafficSim = TrafficAndPedestrianSim()
-    val worldScene = DrivingWorldScene(assetLoader, sceneGraph, host.engine)
+    val worldScene = DrivingWorldScene(assetLoader, sceneGraph, host.engine, context.applicationContext)
 
     private val scope = CoroutineScope(Dispatchers.Main + Job())
     private val choreographer = Choreographer.getInstance()
@@ -237,7 +237,7 @@ class GameEngine(
         worldScene.tireEffectsPool.resetVisuals()
         missionManager.startMission(mission)
         policeManager.reset(jammerLevel)
-        trafficSim.reset(includeRivalRacers = mission.hasRivals)
+        trafficSim.reset(includeRivalRacers = mission.hasRivals, includeExtraStreetTraffic = true)
         cameraController.reset()
         inputController.reset()
         publishTelemetry()
@@ -439,7 +439,13 @@ class GameEngine(
             val prevX = if (physics.state.isOnFoot) physics.state.charX else physics.state.x
             val prevZ = if (physics.state.isOnFoot) physics.state.charZ else physics.state.z
 
-            trafficSim.step(dt, prevX, prevZ)
+            trafficSim.step(
+                dtRaw = dt,
+                playerX = prevX,
+                playerZ = prevZ,
+                sirenActive = policeManager.state.sirenActive,
+                hostilePulseActive = rawInput.action
+            )
             policeManager.step(
                 dtRaw = dt,
                 playerX = prevX,
@@ -471,6 +477,9 @@ class GameEngine(
             // Hostile action button (on-foot strike / vehicle horn-boost pulse)
             if (rawInput.action && actionCooldownSec <= 0f) {
                 actionCooldownSec = 0.45f
+                if (st.isOnFoot) {
+                    physics.triggerInteractAnim(0.55f)
+                }
                 audioEngine.playActionPulse()
                 val nearCrowdOrUnit = trafficSim.pedestrianAgents.any {
                     hypot(it.x - activeX, it.z - activeZ) < 6.5f
@@ -484,6 +493,9 @@ class GameEngine(
             val mState = missionManager.state
 
             if (interactEdge) {
+                if (st.isOnFoot) {
+                    physics.triggerInteractAnim(0.85f)
+                }
                 val distToStep = hypot(mState.activeTargetX - activeX, mState.activeTargetZ - activeZ)
                 if (mState.mission.isStoryMission &&
                     mState.activeStepType == StoryObjectiveType.ENTER_TARGET_VEHICLE &&
@@ -576,7 +588,8 @@ class GameEngine(
                 playerState = st,
                 playerSpec = activeVehicleSpec,
                 signalPhase = trafficSim.signalPhase,
-                customWaypoint = customWaypoint
+                customWaypoint = customWaypoint,
+                cameraMode = settings.cameraMode
             )
             val targetFov = cameraController.updateFollowCamera(
                 camera = host.camera,

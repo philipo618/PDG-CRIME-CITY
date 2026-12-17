@@ -46,6 +46,11 @@ data class VehiclePhysicsState(
     val charAnimTimeSec: Float = 0f,
     val isJumping: Boolean = false,
     val isCrouching: Boolean = false,
+    val isSprinting: Boolean = false,
+    val isInteracting: Boolean = false,
+    val interactTimerSec: Float = 0f,
+    val charTurnRateDegPerSec: Float = 0f,
+    val vehicleTransitionTimerSec: Float = 0f,
     val isNearParkedVehicle: Boolean = true,
     val surfaceType: RoadSurfaceType = RoadSurfaceType.ASPHALT,
     val healthPercent: Float = 100f,
@@ -252,6 +257,16 @@ class ArcadeVehiclePhysics(
         state = state.copy(nitroPercent = (state.nitroPercent + amount).coerceIn(0f, 100f))
     }
 
+    fun triggerInteractAnim(durationSec: Float = 0.85f) {
+        if (state.isOnFoot) {
+            state = state.copy(
+                isInteracting = true,
+                interactTimerSec = durationSec.coerceIn(0.25f, 1.5f),
+                vehicleTransitionTimerSec = 0f
+            )
+        }
+    }
+
     fun canExitVehicle(): Boolean = !state.isOnFoot && state.speedKmh < 5.0f
 
     fun exitVehicle(): Boolean {
@@ -279,6 +294,11 @@ class ArcadeVehiclePhysics(
             charYawDeg = state.yawDeg,
             onFootCamYawDeg = state.yawDeg,
             charSpeedMs = 0f,
+            isSprinting = false,
+            isInteracting = false,
+            interactTimerSec = 0f,
+            charTurnRateDegPerSec = 0f,
+            vehicleTransitionTimerSec = 0.48f,
             isNearParkedVehicle = true
         )
         return true
@@ -291,6 +311,11 @@ class ArcadeVehiclePhysics(
         state = state.copy(
             isOnFoot = false,
             charSpeedMs = 0f,
+            isSprinting = false,
+            isInteracting = false,
+            interactTimerSec = 0f,
+            charTurnRateDegPerSec = 0f,
+            vehicleTransitionTimerSec = 0.35f,
             gearLabel = "N",
             isNearParkedVehicle = true
         )
@@ -779,7 +804,9 @@ class ArcadeVehiclePhysics(
             isReversingLights = forwardSpeed < -0.5f || (gearLabel == "R"),
             tireSlipIntensity = tireSlip,
             dustIntensity = dust,
-            weatherMode = weatherMode
+            weatherMode = weatherMode,
+            charAnimTimeSec = state.charAnimTimeSec + dt,
+            vehicleTransitionTimerSec = (state.vehicleTransitionTimerSec - dt).coerceAtLeast(0f)
         )
         return stepMaxImpact
     }
@@ -924,6 +951,10 @@ class ArcadeVehiclePhysics(
 
         val stepDist = hypot(nextX - state.charX, nextZ - state.charZ)
         val distToCar = hypot(nextX - state.x, nextZ - state.z)
+        val yawStepDeg = (((newYaw - state.charYawDeg) % 360f) + 540f) % 360f - 180f
+        val turnRateDegPerSec = yawStepDeg / dt.coerceAtLeast(0.001f)
+        val nextInteractTimer = (state.interactTimerSec - dt).coerceAtLeast(0f)
+        val nextTransTimer = (state.vehicleTransitionTimerSec - dt).coerceAtLeast(0f)
 
         state = state.copy(
             charX = nextX,
@@ -936,6 +967,11 @@ class ArcadeVehiclePhysics(
             charAnimTimeSec = state.charAnimTimeSec + dt,
             isJumping = isJumpingNow,
             isCrouching = input.crouch && !isJumpingNow,
+            isSprinting = wantSprint && speed > 2.6f && !input.crouch && !isJumpingNow,
+            isInteracting = nextInteractTimer > 0f,
+            interactTimerSec = nextInteractTimer,
+            charTurnRateDegPerSec = turnRateDegPerSec,
+            vehicleTransitionTimerSec = nextTransTimer,
             staminaPercent = nextStamina,
             totalDistanceMeters = state.totalDistanceMeters + stepDist,
             isNearParkedVehicle = distToCar <= 4.8f,

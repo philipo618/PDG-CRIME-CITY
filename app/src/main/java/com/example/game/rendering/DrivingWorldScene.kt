@@ -1,7 +1,9 @@
 package com.example.game.rendering
 
+import android.content.Context
 import android.opengl.Matrix
 import android.util.Log
+import com.example.data.local.CameraViewMode
 import com.example.data.local.GraphicsQuality
 import com.example.data.local.TimeOfDay
 import com.example.game.missions.MissionProgress
@@ -11,6 +13,7 @@ import com.example.game.physics.VehiclePhysicsState
 import com.example.game.police.PolicePursuitManager
 import com.example.game.police.PolicePursuitState
 import com.example.game.scene.SceneGraphManager
+import com.example.game.vehicle.CharacterAnimatorController
 import com.example.game.vehicle.CharacterMaterialStyler
 import com.example.game.vehicle.CharacterOutfit
 import com.example.game.vehicle.PaintColorOption
@@ -20,6 +23,7 @@ import com.example.game.vehicle.VehicleSpec
 import com.example.game.world.ArchitecturalBuildingPlacement
 import com.example.game.world.CityWorldLayout
 import com.example.game.world.PedestrianAgentState
+import com.example.game.world.PedestrianBehaviorState
 import com.example.game.world.SurfacePatchPlacement
 import com.example.game.world.TrafficAgentState
 import com.example.game.world.TrafficSignalPhase
@@ -27,6 +31,8 @@ import com.example.game.world.WorldPoiType
 import com.example.game.world.WorldPropPlacement
 import com.example.utils.CityArchitectureGlbBuilder
 import com.example.utils.GlbProceduralGeometry
+import com.example.utils.Phase2TextureAtlas
+import com.example.utils.Phase2Textures
 import com.google.android.filament.Engine
 import com.google.android.filament.gltfio.FilamentAsset
 import com.google.android.filament.gltfio.FilamentInstance
@@ -40,16 +46,23 @@ import kotlin.math.sin
 data class MountedPedestrianAsset(
     val agentId: String,
     val asset: FilamentAsset,
-    val usedFallback: Boolean
+    val usedFallback: Boolean,
+    val idleClipIdx: Int,
+    val walkClipIdx: Int,
+    val runClipIdx: Int,
+    val interactClipIdx: Int
 )
 
 class DrivingWorldScene(
     private val loader: GlbAssetLoader,
     private val sceneGraph: SceneGraphManager,
-    private val engine: Engine
+    private val engine: Engine,
+    private val appContext: Context? = null
 ) {
     companion object {
         private const val TAG = "PDG_WORLD"
+        private const val PLAYER_HERO_PATH = "game/models/phase2/player_protagonist.glb"
+        private const val PLAYER_FALLBACK_PATH = "game/models/02_CHARACTERS/casual-man.glb"
     }
 
     private val singleAssets = mutableListOf<FilamentAsset>()
@@ -63,14 +76,17 @@ class DrivingWorldScene(
     private var trafficLightInstancedAsset: FilamentAsset? = null
     private var lastSignalPhase: TrafficSignalPhase? = null
     private var currentTimeOfDay: TimeOfDay = TimeOfDay.DAYLIGHT
+    private var lodFrameCounter = 0
 
     val tireEffectsPool = TireEffectsPool(loader, sceneGraph)
+    private val charAnimatorController = CharacterAnimatorController()
 
     var playerAsset: FilamentAsset? = null
         private set
 
     var playerCharacterAsset: FilamentAsset? = null
         private set
+    private var playerUsesPhase2Model: Boolean = false
 
     private var playerVehicleShadowAsset: FilamentAsset? = null
     private var playerCharacterShadowAsset: FilamentAsset? = null
@@ -101,6 +117,7 @@ class DrivingWorldScene(
     ) = coroutineScope {
         activeCharacterOutfit = characterOutfit
         currentTimeOfDay = initialTimeOfDay
+        val phase2Textures: Phase2Textures? = appContext?.let { Phase2TextureAtlas.load(it) }
         val uniquePaths = buildSet {
             add("game/models/04_INTERSECTIONS/road-intersection-4way.glb")
             add("game/models/03_ROADS/road-segment.glb")
@@ -111,10 +128,13 @@ class DrivingWorldScene(
             add("game/models/07_STREET_LIGHTS/street-light.glb")
             add("game/models/06_TRAFFIC_LIGHTS/traffic-light.glb")
             add("game/models/14_ROAD_SIGNS/traffic-sign-set.glb")
-            add("game/models/02_CHARACTERS/casual-man.glb")
+            add(PLAYER_HERO_PATH)
+            add(PLAYER_FALLBACK_PATH)
             add("game/models/11_SECOND_VEHICLE/black-suv.glb")
+            add("game/models/phase2/prop_bollard.glb")
+            add("game/models/phase2/prop_ac_unit.glb")
             add(playerSpec.assetRelativePath)
-            trafficAgents.forEach { add(it.assetPath) }
+            trafficAgents.filterNot { it.assetPath.startsWith("procedural://") }.forEach { add(it.assetPath) }
             pedestrians.forEach {
                 add(it.route.relativePath)
                 add(it.route.fallbackPath)
@@ -126,9 +146,9 @@ class DrivingWorldScene(
         }
         val buffers: Map<String, ByteBuffer> = buffersDeferred.mapValuesNotNull { (_, d) -> d.await() }
 
-        // 1. Matte Tanzanian ground slab + Beachfront coastal sand + Indian Ocean water horizon
+        // 1. Matte Tanzanian ground slab + Textured Beachfront coastal sand + Indian Ocean water horizon
         loader.createAndUploadAsset(
-            GlbProceduralGeometry.buildGroundPlaneGlb(halfSize = 136f, r = 0.14f, g = 0.16f, b = 0.15f),
+            GlbProceduralGeometry.buildGroundPlaneGlb(halfSize = 136f, r = 0.14f, g = 0.17f, b = 0.14f),
             castShadows = false,
             receiveShadows = true,
             debugName = "ground_plane"
@@ -138,7 +158,7 @@ class DrivingWorldScene(
         }
 
         loader.createAndUploadAsset(
-            CityArchitectureGlbBuilder.buildBeachSandStripGlb(),
+            CityArchitectureGlbBuilder.buildBeachSandStripGlb(phase2Textures),
             castShadows = false,
             receiveShadows = true,
             debugName = "coco_beach_sand"
@@ -149,7 +169,7 @@ class DrivingWorldScene(
         }
 
         loader.createAndUploadAsset(
-            CityArchitectureGlbBuilder.buildOceanWaterGlb(),
+            CityArchitectureGlbBuilder.buildOceanWaterGlb(phase2Textures),
             castShadows = false,
             receiveShadows = false,
             debugName = "indian_ocean_water"
@@ -159,22 +179,22 @@ class DrivingWorldScene(
             sceneGraph.setTransform(ocean.root, -148f, -0.04f, 0f)
         }
 
-        // 1b. Raised block sidewalk plinths, marked parking lots, and SE Airport tarmac strips
+        // 1b. Raised block sidewalk plinths, marked parking lots, and SE Airport tarmac strips (with PBR textures)
         mountSurfacePatchGroup(
             placements = CityWorldLayout.blockSidewalks,
-            buffer = CityArchitectureGlbBuilder.buildBlockSidewalkPlinthGlb(),
+            buffer = CityArchitectureGlbBuilder.buildBlockSidewalkPlinthGlb(phase2Textures),
             yOffset = 0f,
             debugName = "block_sidewalks"
         )
         mountSurfacePatchGroup(
             placements = CityWorldLayout.parkingLots,
-            buffer = CityArchitectureGlbBuilder.buildParkingLotSurfaceGlb(),
+            buffer = CityArchitectureGlbBuilder.buildParkingLotSurfaceGlb(phase2Textures),
             yOffset = 0f,
             debugName = "parking_lots"
         )
         mountSurfacePatchGroup(
             placements = CityWorldLayout.airportRunways,
-            buffer = CityArchitectureGlbBuilder.buildAirportRunwayGlb(),
+            buffer = CityArchitectureGlbBuilder.buildAirportRunwayGlb(phase2Textures),
             yOffset = 0f,
             debugName = "airport_runways"
         )
@@ -183,12 +203,13 @@ class DrivingWorldScene(
         mountPropGroup(CityWorldLayout.intersections, buffers, castShadows = false, receiveShadows = true, quality = quality)
         mountPropGroup(CityWorldLayout.roadSegments, buffers, castShadows = false, receiveShadows = true, quality = quality)
 
-        // 3. Dense city skyline, mid-rises, apartments, malls, supermarkets, warehouses, hotels & retail shops
+        // 3. Textured dense city skyline, mid-rises, apartments, malls, supermarkets, warehouses, hotels & retail shops
         val buildingCast = quality != GraphicsQuality.LOW
         mountArchitecturalBuildings(
             placements = CityWorldLayout.architecturalBuildings,
             castShadows = buildingCast,
-            quality = quality
+            quality = quality,
+            textures = phase2Textures
         )
         mountTintedBuildings(
             placements = CityWorldLayout.buildings,
@@ -221,10 +242,13 @@ class DrivingWorldScene(
         )
         if (quality != GraphicsQuality.LOW) {
             mountIsolatedTrafficSigns(CityWorldLayout.trafficSigns, buffers)
+            mountPropGroup(CityWorldLayout.c2Bollards, buffers, castShadows = false, receiveShadows = true, quality = quality)
+            mountPropGroup(CityWorldLayout.c2AcUnits, buffers, castShadows = false, receiveShadows = true, quality = quality)
         }
 
-        // 3b. Perimeter concrete Jersey barriers around 5x5 district bounds
+        // 3b. Perimeter barriers & living street environment (parked cars, benches, waste bins, duka stalls, planters, billboards)
         mountPerimeterBarriers()
+        mountLivingStreetProps(buildingCast, quality)
 
         // 4. Fuel pads & color-coded City POI Landmark Beacons (Safe House, Garage, Weapon Shop, Gym, Stores, Police HQ)
         CityWorldLayout.fuelZones.forEachIndexed { idx, zone ->
@@ -314,8 +338,10 @@ class DrivingWorldScene(
             sceneGraph.setTransform(shadow.root, 0f, -40f, 0f)
         }
 
-        // 8. Player On-Foot Character (casual-man.glb + Tanzanian outfit + chest emblem + contact shadow)
-        buffers["game/models/02_CHARACTERS/casual-man.glb"]?.let { buf ->
+        // 8. Player On-Foot Character (Phase 2 East African protagonist + smooth animations + chest emblem + shadow)
+        val heroBuf = buffers[PLAYER_HERO_PATH] ?: buffers[PLAYER_FALLBACK_PATH]
+        playerUsesPhase2Model = buffers[PLAYER_HERO_PATH] != null
+        heroBuf?.let { buf ->
             loader.createAndUploadAsset(
                 buf,
                 castShadows = buildingCast,
@@ -323,7 +349,8 @@ class DrivingWorldScene(
                 debugName = "player_character"
             ).getOrNull()?.let { charAsset ->
                 playerCharacterAsset = charAsset
-                CharacterMaterialStyler.applyOutfit(charAsset, activeCharacterOutfit)
+                CharacterMaterialStyler.applyOutfit(charAsset, activeCharacterOutfit, playerUsesPhase2Model)
+                charAnimatorController.bindAsset(charAsset)
                 sceneGraph.attachAsset(charAsset)
                 sceneGraph.setTransform(charAsset.root, 0f, -40f, 0f)
             }
@@ -349,14 +376,15 @@ class DrivingWorldScene(
             }
 
             // Story Contact NPC (reused for TALK_TO_NPC steps)
+            val contactBuf = buffers["game/models/phase2/ped_male_urban.glb"] ?: buf
             loader.createAndUploadAsset(
-                buf.duplicate(),
+                contactBuf.duplicate(),
                 castShadows = buildingCast,
                 receiveShadows = false,
                 debugName = "story_contact_npc"
             ).getOrNull()?.let { npc ->
                 storyContactNpcAsset = npc
-                CharacterMaterialStyler.applyNpcVariant(npc, "contact_broker")
+                CharacterMaterialStyler.applyNpcVariant(npc, "contact_broker", isPhase2Model = buffers["game/models/phase2/ped_male_urban.glb"] != null)
                 sceneGraph.attachAsset(npc)
                 sceneGraph.setTransform(npc.root, 0f, -40f, 0f)
             }
@@ -429,9 +457,15 @@ class DrivingWorldScene(
             }
         }
 
-        // 9. AI Traffic Vehicles (+ varied PBR colors, Daladala roof route board, & instanced contact shadows)
-        trafficAgents.forEach { agent ->
-            buffers[agent.assetPath]?.let { buf ->
+        // 9. AI Traffic Vehicles (+ boda-bodas, varied PBR colors, Daladala roof route board, & instanced contact shadows)
+        trafficAgents.forEachIndexed { idx, agent ->
+            val trafficBuf = if (agent.assetPath.startsWith("procedural://boda_boda")) {
+                if (idx % 2 == 0) CityArchitectureGlbBuilder.buildBodaBodaGlb(0.92f, 0.46f, 0.08f)
+                else CityArchitectureGlbBuilder.buildBodaBodaGlb(0.10f, 0.54f, 0.80f)
+            } else {
+                buffers[agent.assetPath]?.duplicate()
+            }
+            trafficBuf?.let { buf ->
                 loader.createAndUploadAsset(
                     buf,
                     castShadows = buildingCast,
@@ -441,7 +475,9 @@ class DrivingWorldScene(
                     trafficAssets[agent.id] = asset
                     sceneGraph.attachAsset(asset)
                     sceneGraph.setTransform(asset.root, agent.x, agent.y, agent.z, agent.yawDeg, scale = agent.scale)
-                    VehicleMaterialStyler.applyAiTrafficVariation(asset, agent.id)
+                    if (!agent.isBodaBoda) {
+                        VehicleMaterialStyler.applyAiTrafficVariation(asset, agent.id)
+                    }
 
                     if (agent.assetPath.contains("angkot-minivan")) {
                         loader.createAndUploadAsset(
@@ -468,7 +504,7 @@ class DrivingWorldScene(
             }
         }
 
-        // 10. Sidewalk Pedestrians
+        // 10. Sidewalk Pedestrians (diverse Phase 2 NPCs with cached clip indices for LOD updates)
         pedestrians.forEach { ped ->
             var usedFallback = false
             var pedAsset: FilamentAsset? = null
@@ -476,17 +512,17 @@ class DrivingWorldScene(
             if (!failedAssetPaths.contains(ped.route.relativePath)) {
                 pedAsset = buffers[ped.route.relativePath]?.let { buf ->
                     loader.createAndUploadAsset(
-                        buf,
+                        buf.duplicate(),
                         castShadows = false,
                         receiveShadows = false,
-                        debugName = ped.route.relativePath
+                        debugName = "${ped.id}_${ped.route.relativePath.substringAfterLast('/')}"
                     ).getOrNull()
                 }
                 if (pedAsset == null) {
                     failedAssetPaths.add(ped.route.relativePath)
                     Log.w(
                         TAG,
-                        "Pedestrian GLB failed decoder (${ped.route.relativePath}); caching failure & falling back to ${ped.route.fallbackPath}"
+                        "Pedestrian GLB failed decoder (${ped.route.relativePath}); falling back to ${ped.route.fallbackPath}"
                     )
                 }
             }
@@ -496,7 +532,7 @@ class DrivingWorldScene(
                 pedestrianFallbackTriggered = true
                 pedAsset = buffers[ped.route.fallbackPath]?.let { fbBuf ->
                     loader.createAndUploadAsset(
-                        fbBuf,
+                        fbBuf.duplicate(),
                         castShadows = false,
                         receiveShadows = false,
                         debugName = "${ped.id}_fallback"
@@ -505,7 +541,35 @@ class DrivingWorldScene(
             }
 
             if (pedAsset != null) {
-                pedestrianAssets.add(MountedPedestrianAsset(ped.id, pedAsset, usedFallback))
+                val isPhase2 = !usedFallback && ped.route.relativePath.contains("phase2/")
+                CharacterMaterialStyler.applyNpcVariant(
+                    asset = pedAsset,
+                    npcId = "${ped.id}_${ped.route.relativePath}",
+                    isPhase2Model = isPhase2
+                )
+                val anim = pedAsset.instance.animator
+                fun findClip(name: String, alt: String = "walk"): Int {
+                    val count = anim.animationCount
+                    if (count <= 0) return 0
+                    for (i in 0 until count) {
+                        if (anim.getAnimationName(i).equals(name, ignoreCase = true)) return i
+                    }
+                    for (i in 0 until count) {
+                        if (anim.getAnimationName(i).contains(alt, ignoreCase = true)) return i
+                    }
+                    return 0
+                }
+                pedestrianAssets.add(
+                    MountedPedestrianAsset(
+                        agentId = ped.id,
+                        asset = pedAsset,
+                        usedFallback = usedFallback,
+                        idleClipIdx = findClip("Idle", "idle"),
+                        walkClipIdx = findClip("Walk", "walk"),
+                        runClipIdx = findClip("Run", "walk"),
+                        interactClipIdx = findClip("Interact", "idle")
+                    )
+                )
                 sceneGraph.attachAsset(pedAsset)
                 sceneGraph.setTransform(pedAsset.root, ped.x, 0.05f, ped.z + ped.avoidShiftZ, ped.yawDeg, scale = ped.route.scale)
             }
@@ -524,7 +588,9 @@ class DrivingWorldScene(
 
     fun applyCharacterOutfit(outfit: CharacterOutfit) {
         activeCharacterOutfit = outfit
-        playerCharacterAsset?.let { CharacterMaterialStyler.applyOutfit(it, outfit) }
+        playerCharacterAsset?.let {
+            CharacterMaterialStyler.applyOutfit(it, outfit, playerUsesPhase2Model)
+        }
     }
 
     private fun mountSurfacePatchGroup(
@@ -551,10 +617,74 @@ class DrivingWorldScene(
         }
     }
 
+    private fun mountLivingStreetProps(castShadows: Boolean, quality: GraphicsQuality) {
+        // Parked cars grouped into 5 vivid paint variants
+        CityWorldLayout.parkedCars
+            .mapIndexed { idx, p -> (idx % 5) to p }
+            .groupBy({ it.first }, { it.second })
+            .forEach { (variant, group) ->
+                mountSurfacePatchGroup(
+                    placements = group,
+                    buffer = CityArchitectureGlbBuilder.buildParkedCarGlb(variant),
+                    yOffset = 0.02f,
+                    castShadows = castShadows,
+                    debugName = "parked_cars_v$variant"
+                )
+            }
+        mountSurfacePatchGroup(
+            placements = CityWorldLayout.streetBenches,
+            buffer = CityArchitectureGlbBuilder.buildStreetBenchGlb(),
+            yOffset = 0.14f,
+            castShadows = false,
+            debugName = "street_benches"
+        )
+        mountSurfacePatchGroup(
+            placements = CityWorldLayout.streetWasteBins,
+            buffer = CityArchitectureGlbBuilder.buildWasteBinGlb(),
+            yOffset = 0.14f,
+            castShadows = false,
+            debugName = "waste_bins"
+        )
+        CityWorldLayout.marketStalls
+            .mapIndexed { idx, p -> (idx % 3) to p }
+            .groupBy({ it.first }, { it.second })
+            .forEach { (variant, group) ->
+                mountSurfacePatchGroup(
+                    placements = group,
+                    buffer = CityArchitectureGlbBuilder.buildMarketDukaStallGlb(variant),
+                    yOffset = 0.14f,
+                    castShadows = castShadows,
+                    debugName = "duka_stalls_v$variant"
+                )
+            }
+        if (quality != GraphicsQuality.LOW) {
+            mountSurfacePatchGroup(
+                placements = CityWorldLayout.planterBoxes,
+                buffer = CityArchitectureGlbBuilder.buildPlanterBoxGlb(),
+                yOffset = 0.14f,
+                castShadows = false,
+                debugName = "planter_boxes"
+            )
+            CityWorldLayout.billboards
+                .mapIndexed { idx, p -> (idx % 2) to p }
+                .groupBy({ it.first }, { it.second })
+                .forEach { (variant, group) ->
+                    mountSurfacePatchGroup(
+                        placements = group,
+                        buffer = CityArchitectureGlbBuilder.buildBillboardGlb(variant),
+                        yOffset = 0.12f,
+                        castShadows = castShadows,
+                        debugName = "billboards_v$variant"
+                    )
+                }
+        }
+    }
+
     private fun mountArchitecturalBuildings(
         placements: List<ArchitecturalBuildingPlacement>,
         castShadows: Boolean,
-        quality: GraphicsQuality
+        quality: GraphicsQuality,
+        textures: Phase2Textures? = null
     ) {
         val filtered = if (quality == GraphicsQuality.LOW) {
             placements.filterNot { it.isLowDetailOptional }
@@ -563,7 +693,7 @@ class DrivingWorldScene(
         }
         filtered.groupBy { it.archetype to (it.variant % 4) }.forEach { (key, group) ->
             val (archetype, variant) = key
-            val glb = CityArchitectureGlbBuilder.buildArchetypeGlb(archetype, variant)
+            val glb = CityArchitectureGlbBuilder.buildArchetypeGlb(archetype, variant, textures)
             loader.createInstancedAsset(
                 buffer = glb,
                 count = group.size,
@@ -724,8 +854,10 @@ class DrivingWorldScene(
         playerState: VehiclePhysicsState,
         playerSpec: VehicleSpec,
         signalPhase: TrafficSignalPhase,
-        customWaypoint: Pair<Float, Float>? = null
+        customWaypoint: Pair<Float, Float>? = null,
+        cameraMode: CameraViewMode = CameraViewMode.CHASE
     ) {
+        lodFrameCounter++
         if (lastSignalPhase != signalPhase) {
             lastSignalPhase = signalPhase
             trafficLightInstancedAsset?.let { asset ->
@@ -839,21 +971,47 @@ class DrivingWorldScene(
             }
         }
 
-        // Player Character + Tanzania Flag Chest Emblem + grounded shadow
+        // Player Character (On-Foot smooth crossfades + Seated inside open-glass Supercar + Chest Badge)
         playerCharacterAsset?.let { charAsset ->
             if (!playerState.isOnFoot) {
-                sceneGraph.setTransform(charAsset.root, 0f, -40f, 0f)
                 tanzaniaBadgeAsset?.let { sceneGraph.setTransform(it.root, 0f, -40f, 0f) }
                 playerCharacterShadowAsset?.let { sceneGraph.setTransform(it.root, 0f, -40f, 0f) }
+                val showSeatedDriver = playerSpec.id == "mid_engine_supercar" && cameraMode != CameraViewMode.HOOD
+                if (showSeatedDriver) {
+                    val yawRad = Math.toRadians(playerState.yawDeg.toDouble()).toFloat()
+                    val rightX = cos(yawRad)
+                    val rightZ = -sin(yawRad)
+                    val fwdX = sin(yawRad)
+                    val fwdZ = cos(yawRad)
+                    // Seat sits on left side (+X) behind steering wheel (-Z slightly from cockpit center)
+                    val seatWorldX = playerState.x + rightX * 0.34f - fwdX * 0.02f
+                    val seatWorldZ = playerState.z + rightZ * 0.34f - fwdZ * 0.02f
+                    val seatWorldY = (playerState.y - 0.14f)
+                    sceneGraph.setTransform(
+                        entity = charAsset.root,
+                        x = seatWorldX,
+                        y = seatWorldY,
+                        z = seatWorldZ,
+                        yawDeg = playerState.yawDeg,
+                        scale = 0.72f
+                    )
+                    charAnimatorController.updateSeatedDriverAnimation(
+                        engine = engine,
+                        asset = charAsset,
+                        dt = dt,
+                        steerVisualDeg = playerState.steerVisualDeg
+                    )
+                } else {
+                    sceneGraph.setTransform(charAsset.root, 0f, -40f, 0f)
+                }
             } else {
-                val charScale = if (playerState.isCrouching) 0.78f else 1.0f
                 sceneGraph.setTransform(
                     entity = charAsset.root,
                     x = playerState.charX,
                     y = playerState.charY,
                     z = playerState.charZ,
                     yawDeg = playerState.charYawDeg,
-                    scale = charScale
+                    scale = 1.0f
                 )
                 playerCharacterShadowAsset?.let { cShadow ->
                     val jumpShrink = (1.0f - (playerState.charY - 0.05f).coerceAtLeast(0f) * 0.25f).coerceIn(0.45f, 1.0f)
@@ -863,46 +1021,33 @@ class DrivingWorldScene(
                         y = 0.02f,
                         z = playerState.charZ,
                         yawDeg = playerState.charYawDeg,
-                        scale = charScale * jumpShrink
+                        scale = jumpShrink
                     )
                 }
                 tanzaniaBadgeAsset?.let { badge ->
                     if (activeCharacterOutfit.showsTanzaniaBadge) {
                         val yawRad = Math.toRadians(playerState.charYawDeg.toDouble()).toFloat()
-                        val fwdOffset = 0.145f * charScale
-                        val chestHeight = (if (playerState.isCrouching) 0.88f else 1.24f) + (playerState.charY - 0.05f)
+                        val fwdOffset = if (playerState.isCrouching) 0.19f else 0.145f
+                        val chestHeight = (if (playerState.isCrouching) 0.86f else 1.24f) + (playerState.charY - 0.05f)
                         sceneGraph.setTransform(
                             entity = badge.root,
                             x = playerState.charX + sin(yawRad) * fwdOffset,
                             y = chestHeight,
                             z = playerState.charZ + cos(yawRad) * fwdOffset,
                             yawDeg = playerState.charYawDeg,
-                            scale = charScale
+                            scale = 1.0f
                         )
                     } else {
                         sceneGraph.setTransform(badge.root, 0f, -40f, 0f)
                     }
                 }
-                val animator = charAsset.instance.animator
-                if (animator.animationCount > 0) {
-                    val targetClip = when {
-                        playerState.isJumping -> "run"
-                        playerState.charSpeedMs > 3.2f -> "run"
-                        playerState.charSpeedMs > 0.20f -> "walk"
-                        else -> "idle"
-                    }
-                    val animIdx = (0 until animator.animationCount).firstOrNull { idx ->
-                        animator.getAnimationName(idx).contains(targetClip, ignoreCase = true)
-                    } ?: 0
-                    val dur = animator.getAnimationDuration(animIdx).coerceAtLeast(0.5f)
-                    val speedScale = when {
-                        playerState.charSpeedMs > 3.2f -> (playerState.charSpeedMs / 6.2f).coerceIn(0.85f, 1.35f)
-                        playerState.charSpeedMs > 0.20f -> (playerState.charSpeedMs / 2.8f).coerceIn(0.75f, 1.25f)
-                        else -> 0.85f
-                    }
-                    animator.applyAnimation(animIdx, (playerState.charAnimTimeSec * speedScale) % dur)
-                    animator.updateBoneMatrices()
-                }
+                charAnimatorController.updateOnFootAnimation(
+                    engine = engine,
+                    asset = charAsset,
+                    dt = dt,
+                    state = playerState,
+                    isDialogueActive = missionProgress.activeDialogueSpeaker != null
+                )
             }
         }
 
@@ -955,7 +1100,14 @@ class DrivingWorldScene(
                 )
             }
             trafficShadowInstanced?.instances?.getOrNull(idx)?.let { sh ->
-                sceneGraph.setTransform(sh.root, agent.x, 0.02f, agent.z, yawDeg = agent.yawDeg, scale = 1.0f)
+                sceneGraph.setTransform(
+                    sh.root,
+                    agent.x,
+                    0.02f,
+                    agent.z,
+                    yawDeg = agent.yawDeg,
+                    scale = if (agent.isBodaBoda) 0.45f else 1.0f
+                )
             }
             trafficRoofOverlays[agent.id]?.let { roof ->
                 val yawRad = Math.toRadians(agent.yawDeg.toDouble()).toFloat()
@@ -971,9 +1123,23 @@ class DrivingWorldScene(
             }
         }
 
-        // Sidewalk Pedestrians
-        for (ped in pedestrians) {
-            val mounted = pedestrianAssets.firstOrNull { it.agentId == ped.id } ?: continue
+        // Sidewalk Pedestrians with Distance LOD + Interactive State Clips
+        val focusX = if (playerState.isOnFoot) playerState.charX else playerState.x
+        val focusZ = if (playerState.isOnFoot) playerState.charZ else playerState.z
+
+        for (pedIdx in pedestrians.indices) {
+            val ped = pedestrians[pedIdx]
+            val mounted = pedestrianAssets.getOrNull(pedIdx) ?: continue
+            val dxFocus = ped.x - focusX
+            val dzFocus = ped.z - focusZ
+            val distSq = dxFocus * dxFocus + dzFocus * dzFocus
+
+            // Beyond 115m: park off-screen & skip bone updates
+            if (distSq > 115f * 115f) {
+                sceneGraph.setTransform(mounted.asset.root, 0f, -40f, 0f)
+                continue
+            }
+
             sceneGraph.setTransform(
                 entity = mounted.asset.root,
                 x = ped.x,
@@ -982,13 +1148,23 @@ class DrivingWorldScene(
                 yawDeg = ped.yawDeg,
                 scale = ped.route.scale
             )
+
+            // Throttle distant skeletal updates (40m..115m -> every 3rd frame)
+            if (distSq > 40f * 40f && (lodFrameCounter + pedIdx) % 3 != 0) {
+                continue
+            }
+
             val animator = mounted.asset.instance.animator
             if (animator.animationCount > 0) {
-                val walkIdx = (0 until animator.animationCount).firstOrNull { idx ->
-                    animator.getAnimationName(idx).contains("walk", ignoreCase = true)
-                } ?: 0
-                val dur = animator.getAnimationDuration(walkIdx).coerceAtLeast(0.6f)
-                animator.applyAnimation(walkIdx, ped.animTimeSec % dur)
+                val clipIdx = when (ped.behaviorState) {
+                    PedestrianBehaviorState.FLEEING -> mounted.runClipIdx
+                    PedestrianBehaviorState.CHATTING -> mounted.interactClipIdx
+                    PedestrianBehaviorState.WAITING_CROSSWALK -> mounted.idleClipIdx
+                    PedestrianBehaviorState.WALKING, PedestrianBehaviorState.AVOIDING -> mounted.walkClipIdx
+                }
+                val safeIdx = clipIdx.coerceIn(0, animator.animationCount - 1)
+                val dur = animator.getAnimationDuration(safeIdx).coerceAtLeast(0.55f)
+                animator.applyAnimation(safeIdx, ped.animTimeSec % dur)
                 animator.updateBoneMatrices()
             }
         }
