@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,11 +17,13 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53,17 +56,24 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.example.data.local.AppLanguage
 import com.example.data.local.CareerState
 import com.example.game.missions.MissionSpec
 import com.example.game.world.CityDistrict
 import com.example.game.world.CityWorldLayout
+import com.example.game.world.RoadRouter
 import com.example.game.world.WorldPoi
 import com.example.game.world.WorldPoiType
 import com.example.ui.PdgUiStrings
@@ -78,6 +88,62 @@ import com.example.ui.theme.NitroCoral
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import kotlin.math.hypot
+import kotlin.math.roundToInt
+
+object CityMapProjection {
+    fun scaleFor(widthPx: Float, heightPx: Float, zoom: Float): Float =
+        (minOf(widthPx, heightPx).coerceAtLeast(1f) / 224f) * zoom
+
+    fun worldToScreen(
+        wx: Float,
+        wz: Float,
+        widthPx: Float,
+        heightPx: Float,
+        zoom: Float,
+        panX: Float,
+        panZ: Float
+    ): Offset {
+        val cx = widthPx / 2f
+        val cy = heightPx / 2f
+        val scale = scaleFor(widthPx, heightPx, zoom)
+        return Offset(cx + (wx - panX) * scale, cy + (wz - panZ) * scale)
+    }
+
+    fun screenToWorld(
+        sx: Float,
+        sy: Float,
+        widthPx: Float,
+        heightPx: Float,
+        zoom: Float,
+        panX: Float,
+        panZ: Float
+    ): Pair<Float, Float> {
+        val cx = widthPx / 2f
+        val cy = heightPx / 2f
+        val scale = scaleFor(widthPx, heightPx, zoom).coerceAtLeast(0.001f)
+        val wx = ((sx - cx) / scale + panX).coerceIn(-CityWorldLayout.WORLD_LIMIT, CityWorldLayout.WORLD_LIMIT)
+        val wz = ((sy - cy) / scale + panZ).coerceIn(-CityWorldLayout.WORLD_LIMIT, CityWorldLayout.WORLD_LIMIT)
+        return wx to wz
+    }
+}
+
+private data class DistrictLabelAnchor(
+    val label: String,
+    val worldX: Float,
+    val worldZ: Float,
+    val color: Color
+)
+
+private val districtAnchors = listOf(
+    DistrictLabelAnchor("BEACH FRONT", -82f, -4f, Color(0xFF00D4FF)),
+    DistrictLabelAnchor("DOWNTOWN (CBD)", -24f, -64f, Color(0xFFFFD166)),
+    DistrictLabelAnchor("MARKET DISTRICT", 22f, -64f, Color(0xFF22C55E)),
+    DistrictLabelAnchor("SUBURBS", 72f, -58f, Color(0xFF38BDF8)),
+    DistrictLabelAnchor("OLD TOWN", -21f, 20f, Color(0xFFF59E0B)),
+    DistrictLabelAnchor("INDUSTRIAL", 32f, 22f, Color(0xFFFB7185)),
+    DistrictLabelAnchor("AIRPORT", 74f, 68f, Color(0xFFA78BFA)),
+    DistrictLabelAnchor("HILLS / LOOKOUT", -18f, 80f, Color(0xFF34D399))
+)
 
 @Composable
 fun CityMapScreen(
@@ -87,6 +153,7 @@ fun CityMapScreen(
     strings: PdgUiStrings,
     playerX: Float = activeStoryMission.spawnX,
     playerZ: Float = activeStoryMission.spawnZ,
+    playerYawDeg: Float = 0f,
     onSetWaypoint: (Float, Float) -> Unit,
     onClearWaypoint: () -> Unit,
     onStartFreeRoamHere: () -> Unit,
@@ -101,6 +168,12 @@ fun CityMapScreen(
 
     val activeStoryTarget = activeStoryMission.storySteps.firstOrNull()?.let { it.x to it.z }
         ?: (activeStoryMission.spawnX to activeStoryMission.spawnZ)
+    val gpsDestination = career.customWaypoint ?: activeStoryTarget
+    val gpsRoute = remember(playerX, playerZ, gpsDestination) {
+        RoadRouter.findRoute(playerX, playerZ, gpsDestination.first, gpsDestination.second)
+    }
+    val gpsDistanceMeters = remember(gpsRoute) { RoadRouter.routeDistanceMeters(gpsRoute).toInt() }
+    val hasCustomWaypoint = career.customWaypoint != null
 
     val visiblePois = remember(activeFilter) {
         if (activeFilter == null) CityWorldLayout.worldPois
@@ -123,7 +196,10 @@ fun CityMapScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
                     IconButton(
                         onClick = onBack,
                         modifier = Modifier
@@ -144,12 +220,16 @@ fun CityMapScreen(
                         Text(
                             text = "PDG CRIME CITY — ${strings.cityMap.uppercase()}",
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-                            color = TextPrimary
+                            color = TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "Tap anywhere on map to drop custom GPS waypoint • Drag to pan • Pinch to zoom",
+                            text = "Tap anywhere to set GPS route • Drag to pan • Pinch to zoom",
                             style = MaterialTheme.typography.bodySmall,
-                            color = ElectricCyan
+                            color = ElectricCyan,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -186,7 +266,7 @@ fun CityMapScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // Interactive City Map Canvas (Left)
-                Box(
+                BoxWithConstraints(
                     modifier = Modifier
                         .weight(1.45f)
                         .fillMaxHeight()
@@ -195,6 +275,10 @@ fun CityMapScreen(
                         .border(1.5.dp, CardBorderCarbon, RoundedCornerShape(16.dp))
                         .clipToBounds()
                 ) {
+                    val density = LocalDensity.current
+                    val mapWidthPx = with(density) { maxWidth.toPx() }
+                    val mapHeightPx = with(density) { maxHeight.toPx() }
+
                     Canvas(
                         modifier = Modifier
                             .fillMaxSize()
@@ -209,11 +293,15 @@ fun CityMapScreen(
                             }
                             .pointerInput(visiblePois) {
                                 detectTapGestures { tap ->
-                                    val cx = size.width / 2f
-                                    val cy = size.height / 2f
-                                    val baseScale = (minOf(size.width, size.height) / 224f) * zoom
-                                    val wx = ((tap.x - cx) / baseScale + panX).coerceIn(-CityWorldLayout.WORLD_LIMIT, CityWorldLayout.WORLD_LIMIT)
-                                    val wz = ((tap.y - cy) / baseScale + panZ).coerceIn(-CityWorldLayout.WORLD_LIMIT, CityWorldLayout.WORLD_LIMIT)
+                                    val (wx, wz) = CityMapProjection.screenToWorld(
+                                        sx = tap.x,
+                                        sy = tap.y,
+                                        widthPx = size.width.toFloat(),
+                                        heightPx = size.height.toFloat(),
+                                        zoom = zoom,
+                                        panX = panX,
+                                        panZ = panZ
+                                    )
 
                                     val tappedPoi = visiblePois.minByOrNull { hypot(it.x - wx, it.z - wz) }
                                     if (tappedPoi != null && hypot(tappedPoi.x - wx, tappedPoi.z - wz) <= 10f / zoom) {
@@ -227,12 +315,16 @@ fun CityMapScreen(
                             }
                             .testTag("citymap_interactive_canvas")
                     ) {
-                        val cx = size.width / 2f
-                        val cy = size.height / 2f
-                        val scale = (minOf(size.width, size.height) / 224f) * zoom
-
-                        fun toScreen(wx: Float, wz: Float): Offset =
-                            Offset(cx + (wx - panX) * scale, cy + (wz - panZ) * scale)
+                        val scale = CityMapProjection.scaleFor(size.width, size.height, zoom)
+                        fun toScreen(wx: Float, wz: Float): Offset = CityMapProjection.worldToScreen(
+                            wx = wx,
+                            wz = wz,
+                            widthPx = size.width,
+                            heightPx = size.height,
+                            zoom = zoom,
+                            panX = panX,
+                            panZ = panZ
+                        )
 
                         // Land base
                         val worldTopLeft = toScreen(-112f, -112f)
@@ -262,7 +354,6 @@ fun CityMapScreen(
                             topLeft = toScreen(52f, 44f),
                             size = Size(54f * scale, 60f * scale)
                         )
-                        // Airport Runway Line
                         drawLine(
                             color = Color.White.copy(alpha = 0.55f),
                             start = toScreen(58f, 94f),
@@ -286,19 +377,44 @@ fun CityMapScreen(
                                 strokeWidth = roadWidthPx
                             )
                             drawLine(
-                                color = ChampionshipGold.copy(alpha = 0.4f),
+                                color = ChampionshipGold.copy(alpha = 0.35f),
                                 start = toScreen(-102f, coord),
                                 end = toScreen(102f, coord),
                                 strokeWidth = 1.2f
                             )
                         }
 
-                        // District Boundary Highlights
-                        drawCircle(
-                            color = Color(0xFF00D4FF).copy(alpha = 0.14f),
-                            radius = 30f * scale,
-                            center = toScreen(-20f, -55f)
-                        )
+                        // Road-Grid GPS Navigation Route Polyline
+                        if (gpsRoute.size >= 2) {
+                            val routePath = Path().apply {
+                                val p0 = toScreen(gpsRoute[0].first, gpsRoute[0].second)
+                                moveTo(p0.x, p0.y)
+                                for (i in 1 until gpsRoute.size) {
+                                    val pt = toScreen(gpsRoute[i].first, gpsRoute[i].second)
+                                    lineTo(pt.x, pt.y)
+                                }
+                            }
+                            val routeColor = if (hasCustomWaypoint) NitroCoral else ChampionshipGold
+                            drawPath(
+                                path = routePath,
+                                color = MidnightAsphalt.copy(alpha = 0.85f),
+                                style = Stroke(
+                                    width = 6.5.dp.toPx(),
+                                    cap = StrokeCap.Round,
+                                    join = StrokeJoin.Round
+                                )
+                            )
+                            drawPath(
+                                path = routePath,
+                                color = routeColor,
+                                style = Stroke(
+                                    width = 3.2.dp.toPx(),
+                                    cap = StrokeCap.Round,
+                                    join = StrokeJoin.Round,
+                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 9f), 0f)
+                                )
+                            )
+                        }
 
                         // POI Landmarks
                         for (poi in visiblePois) {
@@ -324,7 +440,7 @@ fun CityMapScreen(
                             )
                         }
 
-                        // Active Story Mission Marker (Gold Pulsing Ring)
+                        // Active Story Mission Marker (Gold Ring)
                         val missionPos = toScreen(activeStoryTarget.first, activeStoryTarget.second)
                         drawCircle(
                             color = ChampionshipGold.copy(alpha = 0.32f),
@@ -353,28 +469,48 @@ fun CityMapScreen(
                             )
                         }
 
-                        // Player Arrow Marker (Cyan)
+                        // Player Heading Arrow Marker (Cyan, rotated by live heading yawDeg)
                         val playerPos = toScreen(playerX, playerZ)
+                        drawCircle(
+                            color = ElectricCyan.copy(alpha = 0.25f),
+                            radius = 13.dp.toPx(),
+                            center = playerPos
+                        )
                         val arrow = Path().apply {
-                            moveTo(playerPos.x, playerPos.y - 9.dp.toPx())
-                            lineTo(playerPos.x + 6.dp.toPx(), playerPos.y + 7.dp.toPx())
+                            moveTo(playerPos.x, playerPos.y - 9.5.dp.toPx())
+                            lineTo(playerPos.x + 6.5.dp.toPx(), playerPos.y + 7.dp.toPx())
                             lineTo(playerPos.x, playerPos.y + 3.dp.toPx())
-                            lineTo(playerPos.x - 6.dp.toPx(), playerPos.y + 7.dp.toPx())
+                            lineTo(playerPos.x - 6.5.dp.toPx(), playerPos.y + 7.dp.toPx())
                             close()
                         }
-                        drawPath(arrow, color = ElectricCyan)
+                        rotate(degrees = 180f - playerYawDeg, pivot = playerPos) {
+                            drawPath(arrow, color = ElectricCyan)
+                        }
                     }
 
-                    // District Label Overlay Chips (8 Districts from IMAGE 1)
-                    Box(modifier = Modifier.fillMaxSize().padding(10.dp)) {
-                        DistrictOverlayTag("BEACH FRONT", Alignment.CenterStart, Color(0xFF00D4FF))
-                        DistrictOverlayTag("DOWNTOWN (CBD)", Alignment.TopStart, Color(0xFFFFD166), Modifier.padding(start = 74.dp))
-                        DistrictOverlayTag("MARKET DISTRICT", Alignment.TopCenter, Color(0xFF22C55E))
-                        DistrictOverlayTag("SUBURBS", Alignment.TopEnd, Color(0xFF38BDF8))
-                        DistrictOverlayTag("OLD TOWN", Alignment.Center, Color(0xFFF59E0B))
-                        DistrictOverlayTag("INDUSTRIAL", Alignment.CenterEnd, Color(0xFFFB7185))
-                        DistrictOverlayTag("AIRPORT", Alignment.BottomEnd, Color(0xFFA78BFA))
-                        DistrictOverlayTag("HILLS / LOOKOUT", Alignment.BottomCenter, Color(0xFF34D399))
+                    // Dynamically Projected District Label Overlay Chips (move with pan & zoom)
+                    val marginPx = with(density) { 8.dp.toPx() }
+                    val approxChipW = with(density) { 104.dp.toPx() }
+                    val approxChipH = with(density) { 24.dp.toPx() }
+                    for (anchor in districtAnchors) {
+                        val screenPos = CityMapProjection.worldToScreen(
+                            wx = anchor.worldX,
+                            wz = anchor.worldZ,
+                            widthPx = mapWidthPx,
+                            heightPx = mapHeightPx,
+                            zoom = zoom,
+                            panX = panX,
+                            panZ = panZ
+                        )
+                        val maxLeft = (mapWidthPx - approxChipW - marginPx).coerceAtLeast(marginPx)
+                        val maxTop = (mapHeightPx - approxChipH - marginPx).coerceAtLeast(marginPx)
+                        val clampedX = (screenPos.x - approxChipW * 0.42f).coerceIn(marginPx, maxLeft).roundToInt()
+                        val clampedY = (screenPos.y - approxChipH * 0.5f).coerceIn(marginPx, maxTop).roundToInt()
+                        DistrictOverlayTag(
+                            label = anchor.label,
+                            color = anchor.color,
+                            modifier = Modifier.offset { IntOffset(clampedX, clampedY) }
+                        )
                     }
 
                     // Zoom & Re-Center Controls (Bottom-Left)
@@ -435,62 +571,59 @@ fun CityMapScreen(
                         color = ChampionshipGold
                     )
 
-                    // Filter / Legend Grid matching IMAGE 1
+                    // Horizontally scrollable 48.dp-tall filter chips (keeps POI directory spacious on compact screens)
                     val legendTypes = listOf(
                         WorldPoiType.SAFE_HOUSE,
+                        WorldPoiType.HOSPITAL,
                         WorldPoiType.GARAGE,
                         WorldPoiType.WEAPON_SHOP,
                         WorldPoiType.GYM,
                         WorldPoiType.SHOP_STORE,
-                        WorldPoiType.GAS_STATION
+                        WorldPoiType.GAS_STATION,
+                        WorldPoiType.POLICE_HQ
                     )
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        legendTypes.chunked(2).forEach { pair ->
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        items(legendTypes, key = { it.name }) { t ->
+                            val isSelectedFilter = activeFilter == t
+                            val color = Color(t.colorHex)
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                pair.forEach { t ->
-                                    val isSelectedFilter = activeFilter == t
-                                    val color = Color(t.colorHex)
-                                    Row(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(48.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(if (isSelectedFilter) color.copy(alpha = 0.22f) else ElevatedCarbon)
-                                            .border(
-                                                1.dp,
-                                                if (isSelectedFilter) color else CardBorderCarbon,
-                                                RoundedCornerShape(10.dp)
-                                            )
-                                            .clickable {
-                                                activeFilter = if (activeFilter == t) null else t
-                                            }
-                                            .padding(horizontal = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(10.dp)
-                                                .clip(CircleShape)
-                                                .background(color)
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            text = if (language == AppLanguage.KISWAHILI) t.labelSw else t.labelEn,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = TextPrimary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (isSelectedFilter) color.copy(alpha = 0.22f) else ElevatedCarbon)
+                                    .border(
+                                        1.dp,
+                                        if (isSelectedFilter) color else CardBorderCarbon,
+                                        RoundedCornerShape(10.dp)
+                                    )
+                                    .clickable {
+                                        activeFilter = if (activeFilter == t) null else t
                                     }
-                                }
+                                    .padding(horizontal = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(10.dp)
+                                        .clip(CircleShape)
+                                        .background(color)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = if (language == AppLanguage.KISWAHILI) t.labelSw else t.labelEn,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = TextPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     }
 
-                    // Active Selection / Waypoint Banner
+                    // Active Selection / Waypoint Banner with road-grid GPS distance
                     val activePoi = selectedPoi
                     Box(
                         modifier = Modifier
@@ -502,31 +635,57 @@ fun CityMapScreen(
                     ) {
                         if (activePoi != null) {
                             val name = if (language == AppLanguage.KISWAHILI) activePoi.nameSw else activePoi.nameEn
-                            val dist = hypot(activePoi.x - playerX, activePoi.z - playerZ).toInt()
                             Column {
-                                Text(text = name, style = MaterialTheme.typography.labelLarge, color = Color(activePoi.type.colorHex))
                                 Text(
-                                    text = "${activePoi.district.labelEn} • ${dist}m away • GPS Waypoint Set",
+                                    text = name,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = Color(activePoi.type.colorHex),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${activePoi.district.labelEn} • ${gpsDistanceMeters}m via road GPS",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = TextSecondary
+                                    color = TextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         } else if (career.customWaypoint != null) {
                             val (wx, wz) = career.customWaypoint
-                            val dist = hypot(wx - playerX, wz - playerZ).toInt()
                             val distZone = CityWorldLayout.districtAt(wx, wz)
                             Column {
-                                Text(text = "Custom GPS Pin (${distZone.labelEn})", style = MaterialTheme.typography.labelLarge, color = NitroCoral)
-                                Text(text = "Coords (${wx.toInt()}, ${wz.toInt()}) • ${dist}m away", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                Text(
+                                    text = "GPS Pin (${distZone.labelEn})",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = NitroCoral,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "(${wx.toInt()}, ${wz.toInt()}) • ${gpsDistanceMeters}m via road GPS",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         } else {
                             val mTitle = if (language == AppLanguage.KISWAHILI) activeStoryMission.titleSw else activeStoryMission.title
                             Column {
-                                Text(text = "Next Story: $mTitle", style = MaterialTheme.typography.labelLarge, color = ChampionshipGold)
                                 Text(
-                                    text = "Contact: ${activeStoryMission.contactName.ifBlank { "Dar Syndicate" }}",
+                                    text = "Next Story: $mTitle",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = ChampionshipGold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "Contact: ${activeStoryMission.contactName.ifBlank { "Dar Syndicate" }} • ${gpsDistanceMeters}m route",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = TextSecondary
+                                    color = TextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -593,24 +752,23 @@ fun CityMapScreen(
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.BoxScope.DistrictOverlayTag(
+private fun DistrictOverlayTag(
     label: String,
-    alignment: Alignment,
     color: Color,
-    extraModifier: Modifier = Modifier
+    modifier: Modifier = Modifier
 ) {
     Box(
-        modifier = extraModifier
-            .align(alignment)
+        modifier = modifier
             .clip(RoundedCornerShape(6.dp))
-            .background(MidnightAsphalt.copy(alpha = 0.72f))
-            .border(1.dp, color.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
+            .background(MidnightAsphalt.copy(alpha = 0.76f))
+            .border(1.dp, color.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
             .padding(horizontal = 6.dp, vertical = 2.dp)
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-            color = color
+            color = color,
+            maxLines = 1
         )
     }
 }

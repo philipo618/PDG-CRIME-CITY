@@ -6,7 +6,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -69,6 +72,7 @@ import com.example.ui.theme.MidnightAsphalt
 import com.example.ui.theme.NitroCoral
 import com.example.ui.theme.TextPrimary
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MainMenuScreen(
     career: CareerState,
@@ -110,139 +114,235 @@ fun MainMenuScreen(
                 )
         )
 
-        Row(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .safeDrawingPadding()
-                .padding(horizontal = 20.dp, vertical = 12.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
-            // Left Vertical Menu Rail
-            Column(
-                modifier = Modifier
-                    .width(275.dp)
-                    .fillMaxHeight()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
-            ) {
-                Column(modifier = Modifier.padding(bottom = 4.dp)) {
-                    Text(
-                        text = "PDG CRIME CITY",
-                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black),
-                        color = TextPrimary
-                    )
-                    Text(
-                        text = "${strings.storyMode.uppercase()} • ${career.completedStoryIds.size}/20",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = ChampionshipGold
-                    )
-                }
+            val useTwoColumnRail = maxHeight < 500.dp
+            val railWidth = if (useTwoColumnRail) 304.dp else 275.dp
 
-                MenuActionButton(
-                    icon = Icons.Rounded.PlayArrow,
-                    label = "${strings.continueStory} (${career.storyNextMissionNumber.coerceIn(1, 20)}/20)",
-                    isHighlighted = true,
-                    testTag = "menu_career_button",
-                    onClick = onContinueStoryClick
-                )
-                MenuActionButton(
-                    icon = Icons.Rounded.AddCircleOutline,
-                    label = strings.newGame,
-                    isHighlighted = false,
-                    testTag = "menu_new_game_button",
-                    onClick = { showNewGameConfirm = true }
-                )
-                MenuActionButton(
-                    icon = Icons.Rounded.DirectionsCar,
-                    label = strings.freeRoam,
-                    isHighlighted = false,
-                    testTag = "menu_freeroam_button",
-                    onClick = onFreeRoamClick
-                )
-                MenuActionButton(
-                    icon = Icons.Rounded.Map,
-                    label = strings.cityMap,
-                    isHighlighted = false,
-                    testTag = "menu_citymap_button",
-                    onClick = onCityMapClick
-                )
-                MenuActionButton(
-                    icon = Icons.Rounded.Flag,
-                    label = strings.missions,
-                    isHighlighted = false,
-                    testTag = "menu_missions_button",
-                    onClick = onMissionsClick
-                )
-                MenuActionButton(
-                    icon = Icons.Rounded.Build,
-                    label = strings.garage,
-                    isHighlighted = false,
-                    testTag = "menu_garage_button",
-                    onClick = onGarageClick
-                )
-                MenuActionButton(
-                    icon = Icons.Rounded.Settings,
-                    label = strings.settings,
-                    isHighlighted = false,
-                    testTag = "menu_settings_button",
-                    onClick = onSettingsClick
-                )
-                MenuActionButton(
-                    icon = Icons.AutoMirrored.Rounded.ExitToApp,
-                    label = strings.exit,
-                    isHighlighted = false,
-                    testTag = "menu_exit_button",
-                    onClick = onExitClick
-                )
-            }
-
-            Spacer(Modifier.width(20.dp))
-
-            // Right Status Showcase
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-            ) {
-                Row(
-                    modifier = Modifier.align(Alignment.TopEnd),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+            Row(modifier = Modifier.fillMaxSize()) {
+                // Left Menu Rail (all 8 actions visible without scrolling on landscape phones)
+                Column(
+                    modifier = Modifier
+                        .width(railWidth)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(if (useTwoColumnRail) 6.dp else 7.dp)
                 ) {
-                    StatusChip(
-                        icon = Icons.Rounded.DirectionsCar,
-                        text = career.selectedVehicle.name,
-                        accent = ElectricCyan
+                    Column(modifier = Modifier.padding(bottom = 2.dp)) {
+                        Text(
+                            text = "PDG CRIME CITY",
+                            style = if (useTwoColumnRail) {
+                                MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black)
+                            } else {
+                                MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black)
+                            },
+                            color = TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${strings.storyMode.uppercase()} • ${career.completedStoryIds.size}/20",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = ChampionshipGold
+                        )
+                    }
+
+                    MenuActionButton(
+                        icon = Icons.Rounded.PlayArrow,
+                        label = "${strings.continueStory} (${career.storyNextMissionNumber.coerceIn(1, 20)}/20)",
+                        isHighlighted = true,
+                        testTag = "menu_career_button",
+                        onClick = onContinueStoryClick
                     )
-                    StatusChip(
-                        icon = Icons.Rounded.Shield,
-                        text = "HP ${career.playerMaxHealth.toInt()} • Arm L${career.armorLevel}",
-                        accent = NitroCoral
-                    )
-                    StatusChip(
-                        icon = Icons.Rounded.EmojiEvents,
-                        text = "Story ${career.completedStoryIds.size}/20",
-                        accent = EmeraldFuel
-                    )
-                    StatusChip(
-                        icon = Icons.Rounded.MonetizationOn,
-                        text = "$${career.credits}",
-                        accent = ChampionshipGold
-                    )
+
+                    if (useTwoColumnRail) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            MenuActionButton(
+                                icon = Icons.Rounded.AddCircleOutline,
+                                label = strings.newGame,
+                                isHighlighted = false,
+                                compact = true,
+                                testTag = "menu_new_game_button",
+                                modifier = Modifier.weight(1f),
+                                onClick = { showNewGameConfirm = true }
+                            )
+                            MenuActionButton(
+                                icon = Icons.Rounded.DirectionsCar,
+                                label = strings.freeRoam,
+                                isHighlighted = false,
+                                compact = true,
+                                testTag = "menu_freeroam_button",
+                                modifier = Modifier.weight(1f),
+                                onClick = onFreeRoamClick
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            MenuActionButton(
+                                icon = Icons.Rounded.Map,
+                                label = strings.cityMap,
+                                isHighlighted = false,
+                                compact = true,
+                                testTag = "menu_citymap_button",
+                                modifier = Modifier.weight(1f),
+                                onClick = onCityMapClick
+                            )
+                            MenuActionButton(
+                                icon = Icons.Rounded.Flag,
+                                label = strings.missions,
+                                isHighlighted = false,
+                                compact = true,
+                                testTag = "menu_missions_button",
+                                modifier = Modifier.weight(1f),
+                                onClick = onMissionsClick
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            MenuActionButton(
+                                icon = Icons.Rounded.Build,
+                                label = strings.garage,
+                                isHighlighted = false,
+                                compact = true,
+                                testTag = "menu_garage_button",
+                                modifier = Modifier.weight(1f),
+                                onClick = onGarageClick
+                            )
+                            MenuActionButton(
+                                icon = Icons.Rounded.Settings,
+                                label = strings.settings,
+                                isHighlighted = false,
+                                compact = true,
+                                testTag = "menu_settings_button",
+                                modifier = Modifier.weight(1f),
+                                onClick = onSettingsClick
+                            )
+                        }
+                        MenuActionButton(
+                            icon = Icons.AutoMirrored.Rounded.ExitToApp,
+                            label = strings.exit,
+                            isHighlighted = false,
+                            compact = true,
+                            testTag = "menu_exit_button",
+                            onClick = onExitClick
+                        )
+                    } else {
+                        MenuActionButton(
+                            icon = Icons.Rounded.AddCircleOutline,
+                            label = strings.newGame,
+                            isHighlighted = false,
+                            testTag = "menu_new_game_button",
+                            onClick = { showNewGameConfirm = true }
+                        )
+                        MenuActionButton(
+                            icon = Icons.Rounded.DirectionsCar,
+                            label = strings.freeRoam,
+                            isHighlighted = false,
+                            testTag = "menu_freeroam_button",
+                            onClick = onFreeRoamClick
+                        )
+                        MenuActionButton(
+                            icon = Icons.Rounded.Map,
+                            label = strings.cityMap,
+                            isHighlighted = false,
+                            testTag = "menu_citymap_button",
+                            onClick = onCityMapClick
+                        )
+                        MenuActionButton(
+                            icon = Icons.Rounded.Flag,
+                            label = strings.missions,
+                            isHighlighted = false,
+                            testTag = "menu_missions_button",
+                            onClick = onMissionsClick
+                        )
+                        MenuActionButton(
+                            icon = Icons.Rounded.Build,
+                            label = strings.garage,
+                            isHighlighted = false,
+                            testTag = "menu_garage_button",
+                            onClick = onGarageClick
+                        )
+                        MenuActionButton(
+                            icon = Icons.Rounded.Settings,
+                            label = strings.settings,
+                            isHighlighted = false,
+                            testTag = "menu_settings_button",
+                            onClick = onSettingsClick
+                        )
+                        MenuActionButton(
+                            icon = Icons.AutoMirrored.Rounded.ExitToApp,
+                            label = strings.exit,
+                            isHighlighted = false,
+                            testTag = "menu_exit_button",
+                            onClick = onExitClick
+                        )
+                    }
                 }
 
+                Spacer(Modifier.width(16.dp))
+
+                // Right Status Showcase
                 Box(
                     modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(MidnightAsphalt.copy(alpha = 0.80f))
-                        .border(1.dp, ChampionshipGold.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
-                        .padding(horizontal = 18.dp, vertical = 10.dp)
+                        .weight(1f)
+                        .fillMaxHeight()
                 ) {
-                    Text(
-                        text = strings.experienceStreets,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = ChampionshipGold
-                    )
+                    FlowRow(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        StatusChip(
+                            icon = Icons.Rounded.DirectionsCar,
+                            text = career.selectedVehicle.name,
+                            accent = ElectricCyan
+                        )
+                        StatusChip(
+                            icon = Icons.Rounded.Shield,
+                            text = "HP ${career.playerMaxHealth.toInt()} • Arm L${career.armorLevel}",
+                            accent = NitroCoral
+                        )
+                        StatusChip(
+                            icon = Icons.Rounded.EmojiEvents,
+                            text = "Story ${career.completedStoryIds.size}/20",
+                            accent = EmeraldFuel
+                        )
+                        StatusChip(
+                            icon = Icons.Rounded.MonetizationOn,
+                            text = "$${career.credits}",
+                            accent = ChampionshipGold
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(MidnightAsphalt.copy(alpha = 0.80f))
+                            .border(1.dp, ChampionshipGold.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                            .padding(horizontal = 16.dp, vertical = 9.dp)
+                    ) {
+                        Text(
+                            text = strings.experienceStreets,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = ChampionshipGold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }
@@ -288,6 +388,8 @@ private fun MenuActionButton(
     label: String,
     isHighlighted: Boolean,
     testTag: String,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
     onClick: () -> Unit
 ) {
     val bg = if (isHighlighted) ChampionshipGold else DeepCarbon.copy(alpha = 0.88f)
@@ -295,14 +397,14 @@ private fun MenuActionButton(
     val borderColor = if (isHighlighted) ChampionshipGold else CardBorderCarbon
 
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(48.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(bg)
             .border(1.5.dp, borderColor, RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp)
+            .padding(horizontal = if (compact) 10.dp else 14.dp)
             .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -310,12 +412,16 @@ private fun MenuActionButton(
             imageVector = icon,
             contentDescription = null,
             tint = if (isHighlighted) MidnightAsphalt else ElectricCyan,
-            modifier = Modifier.size(20.dp)
+            modifier = Modifier.size(if (compact) 18.dp else 20.dp)
         )
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(if (compact) 8.dp else 12.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            style = if (compact) {
+                MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+            } else {
+                MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+            },
             color = contentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -334,20 +440,22 @@ fun StatusChip(
             .clip(RoundedCornerShape(20.dp))
             .background(ElevatedCarbon.copy(alpha = 0.90f))
             .border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
             tint = accent,
-            modifier = Modifier.size(16.dp)
+            modifier = Modifier.size(15.dp)
         )
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(5.dp))
         Text(
             text = text,
-            style = MaterialTheme.typography.labelLarge,
-            color = TextPrimary
+            style = MaterialTheme.typography.labelMedium,
+            color = TextPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

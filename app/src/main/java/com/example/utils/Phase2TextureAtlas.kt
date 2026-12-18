@@ -1,6 +1,8 @@
 package com.example.utils
 
 import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Holds compressed Phase 2 architectural & terrain JPEG texture bytes loaded once from assets,
@@ -29,6 +31,10 @@ data class Phase2Textures(
 object Phase2TextureAtlas {
     @Volatile
     private var cached: Phase2Textures? = null
+
+    suspend fun loadAsync(context: Context): Phase2Textures? = withContext(Dispatchers.IO) {
+        load(context)
+    }
 
     fun load(context: Context): Phase2Textures? {
         cached?.let { return it }

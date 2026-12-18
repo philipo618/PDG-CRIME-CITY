@@ -343,8 +343,22 @@ object GlbProceduralGeometry {
 
     fun buildSkidQuadGlb(
         halfW: Float = 0.16f,
-        halfD: Float = 0.42f
+        halfD: Float = 0.42f,
+        pngBytes: ByteArray? = null
     ): ByteBuffer {
+        if (pngBytes != null) {
+            return buildTexturedQuadGlb(
+                halfW = halfW,
+                halfH = halfD,
+                isGroundDecal = true,
+                yGround = 0.018f,
+                baseColor = floatArrayOf(0.08f, 0.08f, 0.09f, 0.68f),
+                emissiveColor = floatArrayOf(0f, 0f, 0f),
+                metallic = 0.0f,
+                roughness = 0.95f,
+                pngBytes = pngBytes
+            )
+        }
         val positions = floatArrayOf(
             -halfW, 0.018f, -halfD,
             halfW, 0.018f, -halfD,
@@ -373,22 +387,49 @@ object GlbProceduralGeometry {
     }
 
     fun buildSmokePuffGlb(
-        radius: Float = 0.34f
-    ): ByteBuffer = buildBeaconCylinderGlb(
-        radius = radius,
-        height = radius * 1.1f,
-        r = 0.72f,
-        g = 0.73f,
-        b = 0.75f,
-        a = 0.32f,
-        sides = 10,
-        includeTopCap = true
-    )
+        radius: Float = 0.34f,
+        pngBytes: ByteArray? = null
+    ): ByteBuffer = if (pngBytes != null) {
+        buildTexturedQuadGlb(
+            halfW = radius * 1.45f,
+            halfH = radius * 1.45f,
+            isGroundDecal = false,
+            baseColor = floatArrayOf(0.86f, 0.87f, 0.90f, 0.58f),
+            emissiveColor = floatArrayOf(0.08f, 0.08f, 0.09f),
+            metallic = 0.0f,
+            roughness = 0.92f,
+            pngBytes = pngBytes
+        )
+    } else {
+        buildBeaconCylinderGlb(
+            radius = radius,
+            height = radius * 1.1f,
+            r = 0.72f,
+            g = 0.73f,
+            b = 0.75f,
+            a = 0.32f,
+            sides = 10,
+            includeTopCap = true
+        )
+    }
 
     fun buildSparkQuadGlb(
         halfW: Float = 0.045f,
-        halfH: Float = 0.14f
+        halfH: Float = 0.14f,
+        pngBytes: ByteArray? = null
     ): ByteBuffer {
+        if (pngBytes != null) {
+            return buildTexturedQuadGlb(
+                halfW = halfW * 3.2f,
+                halfH = halfH * 1.8f,
+                isGroundDecal = false,
+                baseColor = floatArrayOf(1.0f, 0.84f, 0.28f, 0.96f),
+                emissiveColor = floatArrayOf(2.6f, 1.65f, 0.28f),
+                metallic = 0.0f,
+                roughness = 0.25f,
+                pngBytes = pngBytes
+            )
+        }
         val positions = floatArrayOf(
             -halfW, -halfH, 0f,
             halfW, -halfH, 0f,
@@ -414,6 +455,178 @@ object GlbProceduralGeometry {
             metallic = 0.1f,
             roughness = 0.2f
         )
+    }
+
+    fun buildFlameBillboardGlb(
+        halfW: Float = 0.24f,
+        halfH: Float = 0.36f,
+        baseColor: FloatArray = floatArrayOf(0.42f, 0.88f, 1.0f, 0.94f),
+        emissiveColor: FloatArray = floatArrayOf(1.2f, 2.2f, 3.0f),
+        pngBytes: ByteArray? = null
+    ): ByteBuffer = buildTexturedQuadGlb(
+        halfW = halfW,
+        halfH = halfH,
+        isGroundDecal = false,
+        baseColor = baseColor,
+        emissiveColor = emissiveColor,
+        metallic = 0.0f,
+        roughness = 0.30f,
+        pngBytes = pngBytes
+    )
+
+    fun buildRainCurtainGlb(
+        halfW: Float = 1.6f,
+        halfH: Float = 3.2f,
+        pngBytes: ByteArray? = null
+    ): ByteBuffer = buildTexturedQuadGlb(
+        halfW = halfW,
+        halfH = halfH,
+        isGroundDecal = false,
+        baseColor = floatArrayOf(0.76f, 0.86f, 0.98f, 0.42f),
+        emissiveColor = floatArrayOf(0.18f, 0.24f, 0.32f),
+        metallic = 0.0f,
+        roughness = 0.4f,
+        pngBytes = pngBytes,
+        u1 = if (pngBytes != null) 1f / 6f else 1f,
+        v1 = if (pngBytes != null) 1f / 6f else 1f
+    )
+
+    fun buildTexturedQuadGlb(
+        halfW: Float,
+        halfH: Float,
+        isGroundDecal: Boolean,
+        yGround: Float = 0.02f,
+        baseColor: FloatArray,
+        emissiveColor: FloatArray,
+        metallic: Float,
+        roughness: Float,
+        pngBytes: ByteArray?,
+        u0: Float = 0f,
+        v0: Float = 0f,
+        u1: Float = 1f,
+        v1: Float = 1f
+    ): ByteBuffer {
+        val positions = if (isGroundDecal) {
+            floatArrayOf(
+                -halfW, yGround, -halfH,
+                halfW, yGround, -halfH,
+                halfW, yGround, halfH,
+                -halfW, yGround, halfH
+            )
+        } else {
+            floatArrayOf(
+                -halfW, -halfH, 0f,
+                halfW, -halfH, 0f,
+                halfW, halfH, 0f,
+                -halfW, halfH, 0f
+            )
+        }
+        val normals = if (isGroundDecal) {
+            floatArrayOf(0f, 1f, 0f, 0f, 1f, 0f, 0f, 1f, 0f, 0f, 1f, 0f)
+        } else {
+            floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f, 0f, 0f, 1f, 0f, 0f, 1f)
+        }
+        val minB = if (isGroundDecal) floatArrayOf(-halfW, yGround, -halfH) else floatArrayOf(-halfW, -halfH, 0f)
+        val maxB = if (isGroundDecal) floatArrayOf(halfW, yGround, halfH) else floatArrayOf(halfW, halfH, 0f)
+        val indices = if (isGroundDecal) shortArrayOf(0, 2, 1, 0, 3, 2) else shortArrayOf(0, 1, 2, 0, 2, 3)
+
+        if (pngBytes == null) {
+            return packGlb(
+                positions = positions,
+                normals = normals,
+                indices = indices,
+                minBound = minB,
+                maxBound = maxB,
+                baseColor = baseColor,
+                emissiveColor = emissiveColor,
+                alphaBlend = true,
+                metallic = metallic,
+                roughness = roughness
+            )
+        }
+
+        val uvs = floatArrayOf(
+            u0, v1,
+            u1, v1,
+            u1, v0,
+            u0, v0
+        )
+        val imgLen = pngBytes.size
+        val imgPad = (4 - (imgLen % 4)) % 4
+        val posOff = imgLen + imgPad
+        val posBytes = positions.size * 4
+        val normOff = posOff + posBytes
+        val normBytes = normals.size * 4
+        val uvOff = normOff + normBytes
+        val uvBytes = uvs.size * 4
+        val idxOff = uvOff + uvBytes
+        val idxBytes = indices.size * 2
+        val rawBinLen = idxOff + idxBytes
+        val binPad = (4 - (rawBinLen % 4)) % 4
+        val binChunkLen = rawBinLen + binPad
+
+        val json = """
+            {
+              "asset":{"version":"2.0"},
+              "scene":0,
+              "scenes":[{"nodes":[0]}],
+              "nodes":[{"mesh":0}],
+              "meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2},"indices":3,"material":0}]}],
+              "materials":[{
+                "alphaMode":"BLEND",
+                "doubleSided":true,
+                "emissiveFactor":[${emissiveColor[0]},${emissiveColor[1]},${emissiveColor[2]}],
+                "pbrMetallicRoughness":{
+                  "baseColorFactor":[${baseColor[0]},${baseColor[1]},${baseColor[2]},${baseColor[3]}],
+                  "baseColorTexture":{"index":0},
+                  "metallicFactor":$metallic,
+                  "roughnessFactor":$roughness
+                }
+              }],
+              "samplers":[{"magFilter":9729,"minFilter":9987,"wrapS":33071,"wrapT":33071}],
+              "images":[{"bufferView":0,"mimeType":"image/png"}],
+              "textures":[{"sampler":0,"source":0}],
+              "buffers":[{"byteLength":$rawBinLen}],
+              "bufferViews":[
+                {"buffer":0,"byteOffset":0,"byteLength":$imgLen},
+                {"buffer":0,"byteOffset":$posOff,"byteLength":$posBytes,"target":34962},
+                {"buffer":0,"byteOffset":$normOff,"byteLength":$normBytes,"target":34962},
+                {"buffer":0,"byteOffset":$uvOff,"byteLength":$uvBytes,"target":34962},
+                {"buffer":0,"byteOffset":$idxOff,"byteLength":$idxBytes,"target":34963}
+              ],
+              "accessors":[
+                {"bufferView":1,"componentType":5126,"count":4,"type":"VEC3","min":[${minB[0]},${minB[1]},${minB[2]}],"max":[${maxB[0]},${maxB[1]},${maxB[2]}]},
+                {"bufferView":2,"componentType":5126,"count":4,"type":"VEC3"},
+                {"bufferView":3,"componentType":5126,"count":4,"type":"VEC2"},
+                {"bufferView":4,"componentType":5123,"count":6,"type":"SCALAR"}
+              ]
+            }
+        """.trimIndent()
+
+        val rawJsonBytes = json.toByteArray(Charsets.UTF_8)
+        val jsonPad = (4 - (rawJsonBytes.size % 4)) % 4
+        val jsonChunkLen = rawJsonBytes.size + jsonPad
+        val totalLen = 12 + 8 + jsonChunkLen + 8 + binChunkLen
+        val buf = ByteBuffer.allocateDirect(totalLen).order(ByteOrder.LITTLE_ENDIAN)
+
+        buf.putInt(0x46546C67)
+        buf.putInt(2)
+        buf.putInt(totalLen)
+        buf.putInt(jsonChunkLen)
+        buf.putInt(0x4E4F534A)
+        buf.put(rawJsonBytes)
+        repeat(jsonPad) { buf.put(0x20.toByte()) }
+        buf.putInt(binChunkLen)
+        buf.putInt(0x004E4942)
+        buf.put(pngBytes)
+        repeat(imgPad) { buf.put(0.toByte()) }
+        positions.forEach { buf.putFloat(it) }
+        normals.forEach { buf.putFloat(it) }
+        uvs.forEach { buf.putFloat(it) }
+        indices.forEach { buf.putShort(it) }
+        repeat(binPad) { buf.put(0.toByte()) }
+        buf.flip()
+        return buf
     }
 
     /**

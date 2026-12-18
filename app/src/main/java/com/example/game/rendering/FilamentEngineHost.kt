@@ -329,33 +329,41 @@ class FilamentEngineHost(
 
     private fun updateAtmosphereFog() {
         if (!isDaylightOutdoor) return
-        val (fogColor, density) = when (activeTimeOfDay) {
+        val (fogColor, density, fogDist, maxOpacity, inScatterStart) = when (activeTimeOfDay) {
             TimeOfDay.DAYLIGHT -> when (activeWeather) {
-                WeatherMode.CLEAR -> floatArrayOf(0.50f, 0.70f, 0.88f) to 0.0042f
-                WeatherMode.CLOUDY -> floatArrayOf(0.50f, 0.56f, 0.63f) to 0.0085f
-                WeatherMode.LIGHT_RAIN -> floatArrayOf(0.32f, 0.40f, 0.48f) to 0.0135f
+                WeatherMode.CLEAR -> FogParams(floatArrayOf(0.56f, 0.76f, 0.94f), 0.0026f, 88f, 0.36f, 48f)
+                WeatherMode.CLOUDY -> FogParams(floatArrayOf(0.52f, 0.58f, 0.65f), 0.0068f, 68f, 0.52f, 34f)
+                WeatherMode.LIGHT_RAIN -> FogParams(floatArrayOf(0.32f, 0.40f, 0.48f), 0.0125f, 50f, 0.62f, 24f)
             }
             TimeOfDay.SUNSET -> when (activeWeather) {
-                WeatherMode.CLEAR -> floatArrayOf(0.74f, 0.42f, 0.32f) to 0.0060f
-                WeatherMode.CLOUDY -> floatArrayOf(0.52f, 0.36f, 0.34f) to 0.0098f
-                WeatherMode.LIGHT_RAIN -> floatArrayOf(0.34f, 0.28f, 0.33f) to 0.0145f
+                WeatherMode.CLEAR -> FogParams(floatArrayOf(0.74f, 0.44f, 0.32f), 0.0048f, 74f, 0.46f, 38f)
+                WeatherMode.CLOUDY -> FogParams(floatArrayOf(0.52f, 0.36f, 0.34f), 0.0085f, 62f, 0.56f, 30f)
+                WeatherMode.LIGHT_RAIN -> FogParams(floatArrayOf(0.34f, 0.28f, 0.33f), 0.0135f, 48f, 0.64f, 22f)
             }
-            TimeOfDay.NIGHT -> floatArrayOf(0.05f, 0.08f, 0.15f) to 0.0090f
+            TimeOfDay.NIGHT -> FogParams(floatArrayOf(0.05f, 0.08f, 0.15f), 0.0078f, 64f, 0.54f, 32f)
         }
         view.fogOptions = View.FogOptions().apply {
             enabled = true
-            distance = 56f
-            cutOffDistance = 360f
-            maximumOpacity = 0.58f
+            distance = fogDist
+            cutOffDistance = 420f
+            maximumOpacity = maxOpacity
             height = 0f
             heightFalloff = 1.4f
             color = fogColor
             this.density = density
-            inScatteringStart = 28f
-            inScatteringSize = 48f
+            inScatteringStart = inScatterStart
+            inScatteringSize = 56f
             fogColorFromIbl = false
         }
     }
+
+    private data class FogParams(
+        val color: FloatArray,
+        val density: Float,
+        val distance: Float,
+        val maxOpacity: Float,
+        val inScatterStart: Float
+    )
 
     private fun buildStudioEnvironmentCubemap(): Texture {
         val size = 8
@@ -594,34 +602,46 @@ class FilamentEngineHost(
         }
     }
 
+    @Volatile
+    private var isDestroyed = false
+
     fun renderFrame(frameTimeNanos: Long) {
+        if (isDestroyed) return
         val sc = swapChain
         if (uiHelper.isReadyToRender && sc != null) {
-            if (renderer.beginFrame(sc, frameTimeNanos)) {
-                renderer.render(view)
-                renderer.endFrame()
+            runCatching {
+                if (renderer.beginFrame(sc, frameTimeNanos)) {
+                    renderer.render(view)
+                    renderer.endFrame()
+                }
             }
         }
     }
 
     fun destroy() {
-        uiHelper.detach()
-        swapChain?.let { engine.destroySwapChain(it) }
+        if (isDestroyed) return
+        isDestroyed = true
+        runCatching { uiHelper.detach() }
+        runCatching { engine.flushAndWait() }
+        swapChain?.let {
+            runCatching { engine.destroySwapChain(it) }
+            swapChain = null
+        }
         colorGrading?.let {
             view.colorGrading = null
-            engine.destroyColorGrading(it)
+            runCatching { engine.destroyColorGrading(it) }
         }
-        skybox?.let { engine.destroySkybox(it) }
-        skyTexture?.let { engine.destroyTexture(it) }
-        indirectLight?.let { engine.destroyIndirectLight(it) }
-        iblTexture?.let { engine.destroyTexture(it) }
-        if (keyLightEntity != 0) engine.destroyEntity(keyLightEntity)
-        if (rimLightEntity != 0) engine.destroyEntity(rimLightEntity)
-        engine.destroyCameraComponent(cameraEntity)
-        EntityManager.get().destroy(cameraEntity)
-        engine.destroyView(view)
-        engine.destroyScene(scene)
-        engine.destroyRenderer(renderer)
-        engine.destroy()
+        skybox?.let { runCatching { engine.destroySkybox(it) } }
+        skyTexture?.let { runCatching { engine.destroyTexture(it) } }
+        indirectLight?.let { runCatching { engine.destroyIndirectLight(it) } }
+        iblTexture?.let { runCatching { engine.destroyTexture(it) } }
+        if (keyLightEntity != 0) runCatching { engine.destroyEntity(keyLightEntity) }
+        if (rimLightEntity != 0) runCatching { engine.destroyEntity(rimLightEntity) }
+        runCatching { engine.destroyCameraComponent(cameraEntity) }
+        runCatching { EntityManager.get().destroy(cameraEntity) }
+        runCatching { engine.destroyView(view) }
+        runCatching { engine.destroyScene(scene) }
+        runCatching { engine.destroyRenderer(renderer) }
+        runCatching { engine.destroy() }
     }
 }

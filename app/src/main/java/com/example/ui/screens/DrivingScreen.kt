@@ -4,13 +4,19 @@ import android.app.Activity
 import android.view.SurfaceView
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -23,7 +29,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
@@ -256,7 +264,9 @@ fun DrivingScreen(
                         onMissionOutcome = onMissionOutcome
                     )
                     engineRef = eng
-                    eng.start()
+                    if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && !isPaused) {
+                        eng.start()
+                    }
                 }
             }
         )
@@ -268,14 +278,52 @@ fun DrivingScreen(
                     .background(MidnightAsphalt.copy(alpha = 0.88f)),
                 contentAlignment = Alignment.Center
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator(color = ElectricCyan)
-                    Spacer(Modifier.height(14.dp))
-                    Text(
-                        text = stringResource(R.string.loading_city),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = TextPrimary
-                    )
+                val err = telemetry.worldLoadError
+                if (err != null) {
+                    Column(
+                        modifier = Modifier
+                            .widthIn(max = 420.dp)
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = "Unable to load Dar es Salaam",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = TextPrimary,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = err,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextPrimary.copy(alpha = 0.78f),
+                            textAlign = TextAlign.Center
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            OutlinedButton(
+                                onClick = onExitToMenu,
+                                modifier = Modifier.testTag("world_load_back_button")
+                            ) {
+                                Text("Back to Menu")
+                            }
+                            Button(
+                                onClick = { engineRef?.retryWorldLoad() },
+                                modifier = Modifier.testTag("world_load_retry_button")
+                            ) {
+                                Text("Retry")
+                            }
+                        }
+                    }
+                } else {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(color = ElectricCyan)
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            text = stringResource(R.string.loading_city),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = TextPrimary
+                        )
+                    }
                 }
             }
         } else {
@@ -400,6 +448,7 @@ fun DrivingScreen(
             val st = telemetry.vehicleState
             val px = if (st.isOnFoot) st.charX else st.x
             val pz = if (st.isOnFoot) st.charZ else st.z
+            val pyaw = if (st.isOnFoot) st.charYawDeg else st.yawDeg
             CityMapScreen(
                 career = career,
                 activeStoryMission = activeStoryMission,
@@ -407,6 +456,7 @@ fun DrivingScreen(
                 strings = strings,
                 playerX = px,
                 playerZ = pz,
+                playerYawDeg = pyaw,
                 onSetWaypoint = { wx, wz ->
                     onSaveWaypoint(wx, wz)
                     engineRef?.setCustomWaypoint(wx, wz)

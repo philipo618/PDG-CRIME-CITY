@@ -168,9 +168,10 @@ class PdgCrimeCityUnitTest {
     }
 
     @Test
-    fun `5x5 city layout maps all 8 districts and 13 named POIs within world bounds`() {
+    fun `5x5 city layout maps all 8 districts and 15 named POIs within world bounds`() {
         assertEquals(5, CityWorldLayout.intersectionCoords.size)
-        assertEquals(13, CityWorldLayout.worldPois.size)
+        assertEquals(15, CityWorldLayout.worldPois.size)
+        assertTrue(CityWorldLayout.worldPois.any { it.type == com.example.game.world.WorldPoiType.HOSPITAL })
 
         assertEquals(CityDistrict.BEACH_FRONT, CityWorldLayout.districtAt(-80f, 0f))
         assertEquals(CityDistrict.DOWNTOWN_CBD, CityWorldLayout.districtAt(-20f, -40f))

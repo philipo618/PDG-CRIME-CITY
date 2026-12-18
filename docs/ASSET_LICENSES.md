@@ -24,6 +24,11 @@ All Phase 1 architectural buildings (`12 BuildingArchetype` generators in `utils
 
 *(Note: `docs/asset-source-packs/` archives referenced in the Phase 1 brief were absent from the repository; if adding external models later, prefer **CC0-1.0** packs such as Kenney City Kit / Nature Kit or Quaternius Modular Urban Packs.)*
 
+## Phase 2 & Recovery Audio and VFX Packs (Vetted & Integrated)
+- **Vehicles & Engines SFX FREE Lite 34** (`app/src/main/assets/game/audio/sfx/*.ogg`): 16 procedural DSP-synthesized OGG vehicle SFX assets (`car_crash_01/02`, `tire_skid_01/02`, `air_brake_01`, `horn_01`, `truck_horn_01`, `door_close_01`, `start_up_01`, `shut_off_01`, `gear_shift_01`, `turbo_blowoff_01`, `idle_loop_01`, `rev_01`, `accelerate_01`, `motorbike_rev_01`). Commercial & non-commercial game integration permitted without attribution; standalone SFX resale/redistribution prohibited.
+- **Kenney Particle Pack v1.1** (`app/src/main/assets/game/textures/vfx/smoke_puff.png`, `smoke_dark.png`, `impact_spark.png`, `nitro_flame.png`, `hood_fire.png`, `tire_scorch.png`): **CC0-1.0 Universal** (Public Domain, by Kenney.nl).
+- **ThreeFX Sprite Sheets** (`app/src/main/assets/game/textures/vfx/rain_sheet.png`): **CC0-1.0 Universal** (Public Domain, https://github.com/TyrboAI/threefx).
+
 ## Attribution Policy
 - Do **not** strip any existing attribution or metadata from `.glb` files.
 - Before publishing an APK/AAB, update every `Needs verification` row with its verified SPDX license (`CC0-1.0`, `CC-BY-4.0`, or custom commercial license) and display required CC BY 4.0 credits inside an in-app **Credits & Licenses** screen.

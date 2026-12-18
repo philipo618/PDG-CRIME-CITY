@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -163,96 +164,178 @@ fun DrivingHudOverlay(
         val steerBtnSize = ((if (isCompactWidth) 62.dp else if (isTabletWidth) 78.dp else 70.dp) * hudScale).coerceAtLeast(48.dp)
         val wheelSize = ((if (isCompactWidth) 118.dp else if (isTabletWidth) 148.dp else 134.dp) * hudScale).coerceAtLeast(96.dp)
         val joystickSize = ((if (isCompactWidth) 118.dp else 138.dp) * hudScale).coerceAtLeast(96.dp)
-        val minimapSize = ((if (isCompactWidth) 90.dp else if (isTabletWidth) 118.dp else 104.dp) * hudScale).coerceAtLeast(76.dp)
+        val minimapSize = ((if (isCompactWidth) 82.dp else if (isTabletWidth) 114.dp else 94.dp) * hudScale).coerceAtLeast(72.dp)
         val gasWidth = ((if (isCompactWidth) 64.dp else 74.dp) * hudScale).coerceAtLeast(52.dp)
         val gasHeight = ((if (isCompactWidth) 90.dp else 102.dp) * hudScale).coerceAtLeast(72.dp)
         val brakeSize = ((if (isCompactWidth) 58.dp else 64.dp) * hudScale).coerceAtLeast(48.dp)
         val auxBtnSize = ((if (isCompactWidth) 50.dp else 56.dp) * hudScale).coerceAtLeast(48.dp)
+        val useCompactTopGrid = maxWidth < 820.dp
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(edgePad)
         ) {
-            // TOP-LEFT: Rotating Radar Minimap + Sleek Circular Action Triggers
+            // NON-OVERLAPPING TOP BAR: Left (Minimap + Utility Grid) | Center (Weighted Ribbon) | Right (Status)
             Row(
-                modifier = Modifier.align(Alignment.TopStart),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.Top
             ) {
-                if (settings.showMinimap) {
-                    CrimeCityRadarMinimap(
-                        telemetry = telemetry,
-                        onOpenFullMap = onOpenCityMap,
-                        modifier = Modifier.size(minimapSize)
-                    )
-                }
-
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                // TOP-LEFT CLUSTER
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.Top
                     ) {
-                        HudCircleIconButton(
-                            icon = Icons.Rounded.Pause,
-                            contentDescription = strings.pausedTitle,
-                            testTag = "hud_pause_button",
-                            hudAlpha = hudAlpha,
-                            onClick = onPauseToggle
-                        )
-                        HudCircleIconButton(
-                            icon = Icons.Rounded.Cameraswitch,
-                            contentDescription = strings.cameraLabel,
-                            testTag = "hud_camera_button",
-                            badgeText = when (settings.cameraMode) {
-                                CameraViewMode.CHASE -> "FAR"
-                                CameraViewMode.CLOSE_CHASE -> "CLS"
-                                CameraViewMode.HOOD -> "HOOD"
-                            },
-                            hudAlpha = hudAlpha,
-                            onClick = onCycleCamera
-                        )
-                        HudCircleIconButton(
-                            icon = when (telemetry.timeOfDay) {
-                                TimeOfDay.DAYLIGHT -> Icons.Rounded.WbSunny
-                                TimeOfDay.SUNSET -> Icons.Rounded.WbTwilight
-                                TimeOfDay.NIGHT -> Icons.Rounded.DarkMode
-                            },
-                            contentDescription = strings.timeOfDayLabel,
-                            testTag = "hud_timeofday_button",
-                            badgeText = when (telemetry.timeOfDay) {
-                                TimeOfDay.DAYLIGHT -> "DAY"
-                                TimeOfDay.SUNSET -> "DUSK"
-                                TimeOfDay.NIGHT -> "NGT"
-                            },
-                            isActive = telemetry.timeOfDay != TimeOfDay.DAYLIGHT,
-                            activeTint = ChampionshipGold,
-                            hudAlpha = hudAlpha,
-                            onClick = onCycleTimeOfDay
-                        )
-                        HudCircleIconButton(
-                            icon = Icons.Rounded.Refresh,
-                            contentDescription = strings.resetCar,
-                            testTag = "hud_reset_car_button",
-                            hudAlpha = hudAlpha,
-                            onClick = onResetStuckCar
-                        )
-                        if ((!vehicle.isOnFoot && vehicle.speedKmh < 8f) || (vehicle.isOnFoot && vehicle.isNearParkedVehicle)) {
-                            HudCircleIconButton(
-                                icon = if (vehicle.isOnFoot) Icons.Rounded.DirectionsCar else Icons.AutoMirrored.Rounded.DirectionsWalk,
-                                contentDescription = if (vehicle.isOnFoot) strings.enterCar else strings.exitCar,
-                                testTag = "hud_vehicle_toggle_button",
-                                badgeText = if (vehicle.isOnFoot) strings.enterCar else strings.exitCar,
-                                isActive = true,
-                                activeTint = EmeraldFuel,
-                                hudAlpha = hudAlpha,
-                                onClick = onToggleOnFoot
+                        if (settings.showMinimap) {
+                            CrimeCityRadarMinimap(
+                                telemetry = telemetry,
+                                onOpenFullMap = onOpenCityMap,
+                                modifier = Modifier.size(minimapSize)
                             )
+                        }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                HudCircleIconButton(
+                                    icon = Icons.Rounded.Pause,
+                                    contentDescription = strings.pausedTitle,
+                                    testTag = "hud_pause_button",
+                                    hudAlpha = hudAlpha,
+                                    onClick = onPauseToggle
+                                )
+                                HudCircleIconButton(
+                                    icon = Icons.Rounded.Cameraswitch,
+                                    contentDescription = strings.cameraLabel,
+                                    testTag = "hud_camera_button",
+                                    badgeText = when (settings.cameraMode) {
+                                        CameraViewMode.CHASE -> "FAR"
+                                        CameraViewMode.CLOSE_CHASE -> "CLS"
+                                        CameraViewMode.HOOD -> "HOOD"
+                                    },
+                                    hudAlpha = hudAlpha,
+                                    onClick = onCycleCamera
+                                )
+                                if (!useCompactTopGrid) {
+                                    HudCircleIconButton(
+                                        icon = when (telemetry.timeOfDay) {
+                                            TimeOfDay.DAYLIGHT -> Icons.Rounded.WbSunny
+                                            TimeOfDay.SUNSET -> Icons.Rounded.WbTwilight
+                                            TimeOfDay.NIGHT -> Icons.Rounded.DarkMode
+                                        },
+                                        contentDescription = strings.timeOfDayLabel,
+                                        testTag = "hud_timeofday_button",
+                                        badgeText = when (telemetry.timeOfDay) {
+                                            TimeOfDay.DAYLIGHT -> "DAY"
+                                            TimeOfDay.SUNSET -> "DUSK"
+                                            TimeOfDay.NIGHT -> "NGT"
+                                        },
+                                        isActive = telemetry.timeOfDay != TimeOfDay.DAYLIGHT,
+                                        activeTint = ChampionshipGold,
+                                        hudAlpha = hudAlpha,
+                                        onClick = onCycleTimeOfDay
+                                    )
+                                    HudCircleIconButton(
+                                        icon = Icons.Rounded.Refresh,
+                                        contentDescription = strings.resetCar,
+                                        testTag = "hud_reset_car_button",
+                                        hudAlpha = hudAlpha,
+                                        onClick = onResetStuckCar
+                                    )
+                                }
+                            }
+
+                            if (useCompactTopGrid) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    HudCircleIconButton(
+                                        icon = when (telemetry.timeOfDay) {
+                                            TimeOfDay.DAYLIGHT -> Icons.Rounded.WbSunny
+                                            TimeOfDay.SUNSET -> Icons.Rounded.WbTwilight
+                                            TimeOfDay.NIGHT -> Icons.Rounded.DarkMode
+                                        },
+                                        contentDescription = strings.timeOfDayLabel,
+                                        testTag = "hud_timeofday_button",
+                                        badgeText = when (telemetry.timeOfDay) {
+                                            TimeOfDay.DAYLIGHT -> "DAY"
+                                            TimeOfDay.SUNSET -> "DUSK"
+                                            TimeOfDay.NIGHT -> "NGT"
+                                        },
+                                        isActive = telemetry.timeOfDay != TimeOfDay.DAYLIGHT,
+                                        activeTint = ChampionshipGold,
+                                        hudAlpha = hudAlpha,
+                                        onClick = onCycleTimeOfDay
+                                    )
+                                    HudCircleIconButton(
+                                        icon = Icons.Rounded.Refresh,
+                                        contentDescription = strings.resetCar,
+                                        testTag = "hud_reset_car_button",
+                                        hudAlpha = hudAlpha,
+                                        onClick = onResetStuckCar
+                                    )
+                                }
+                            } else if (!vehicle.isOnFoot && !showModal) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    HudCircleIconButton(
+                                        icon = Icons.Rounded.Highlight,
+                                        contentDescription = strings.headlightsLabel,
+                                        testTag = "hud_headlights_button",
+                                        isActive = vehicle.headlightsOn,
+                                        activeTint = ChampionshipGold,
+                                        hudAlpha = hudAlpha,
+                                        onClick = onToggleHeadlights
+                                    )
+                                    HudCircleIconButton(
+                                        icon = Icons.Rounded.TurnLeft,
+                                        contentDescription = "Left Turn Signal",
+                                        testTag = "hud_left_signal_button",
+                                        isActive = vehicle.leftSignalOn,
+                                        activeTint = WarningAmber,
+                                        hudAlpha = hudAlpha,
+                                        onClick = onToggleLeftSignal
+                                    )
+                                    HudCircleIconButton(
+                                        icon = Icons.Rounded.TurnRight,
+                                        contentDescription = "Right Turn Signal",
+                                        testTag = "hud_right_signal_button",
+                                        isActive = vehicle.rightSignalOn,
+                                        activeTint = WarningAmber,
+                                        hudAlpha = hudAlpha,
+                                        onClick = onToggleRightSignal
+                                    )
+                                    if (vehicle.speedKmh < 8f) {
+                                        HudCircleIconButton(
+                                            icon = Icons.AutoMirrored.Rounded.DirectionsWalk,
+                                            contentDescription = strings.exitCar,
+                                            testTag = "hud_vehicle_toggle_button",
+                                            badgeText = strings.exitCar,
+                                            isActive = true,
+                                            activeTint = EmeraldFuel,
+                                            hudAlpha = hudAlpha,
+                                            onClick = onToggleOnFoot
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
 
-                    if (!vehicle.isOnFoot && !showModal) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    if (useCompactTopGrid && !vehicle.isOnFoot && !showModal) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             HudCircleIconButton(
                                 icon = Icons.Rounded.Highlight,
                                 contentDescription = strings.headlightsLabel,
@@ -280,40 +363,28 @@ fun DrivingHudOverlay(
                                 hudAlpha = hudAlpha,
                                 onClick = onToggleRightSignal
                             )
+                            if (vehicle.speedKmh < 8f) {
+                                HudCircleIconButton(
+                                    icon = Icons.AutoMirrored.Rounded.DirectionsWalk,
+                                    contentDescription = strings.exitCar,
+                                    testTag = "hud_vehicle_toggle_button",
+                                    badgeText = strings.exitCar,
+                                    isActive = true,
+                                    activeTint = EmeraldFuel,
+                                    hudAlpha = hudAlpha,
+                                    onClick = onToggleOnFoot
+                                )
+                            }
                         }
                     }
                 }
-            }
 
-            // TOP-CENTER: Sleek Translucent Gradient Objective & Street Ribbon
-            Column(
-                modifier = Modifier.align(Alignment.TopCenter),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                // TOP-CENTER: Weighted Non-Overlapping Timer, Objective & Event Ribbon
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    if (mission.type != MissionType.FREE_ROAM) {
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(MidnightAsphalt.copy(alpha = hudAlpha * 0.85f))
-                                .border(1.dp, ChampionshipGold.copy(alpha = 0.72f), RoundedCornerShape(20.dp))
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Rounded.Timer, contentDescription = null, tint = ChampionshipGold, modifier = Modifier.size(15.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                text = formatTimeSec(missionState.remainingSec),
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                color = if (missionState.remainingSec < 12f) CrimsonAlert else TextPrimary
-                            )
-                        }
-                    }
-
                     val surfaceText = if (settings.language == AppLanguage.KISWAHILI) vehicle.surfaceType.labelSw else vehicle.surfaceType.labelEn
                     val objLabel = if (settings.language == AppLanguage.KISWAHILI) {
                         missionState.activeObjectiveLabelSw.ifBlank { mission.titleSw }
@@ -326,111 +397,155 @@ fun DrivingHudOverlay(
                         TrafficSignalPhase.GREEN_EW -> ElectricCyan
                     }
 
-                    Column(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(
-                                Brush.horizontalGradient(
-                                    colors = listOf(
-                                        MidnightAsphalt.copy(alpha = hudAlpha * 0.45f),
-                                        MidnightAsphalt.copy(alpha = hudAlpha * 0.85f),
-                                        MidnightAsphalt.copy(alpha = hudAlpha * 0.45f)
-                                    )
-                                )
-                            )
-                            .padding(horizontal = 14.dp, vertical = 4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = if (mission.type == MissionType.FREE_ROAM) {
-                                telemetry.activeStreetName
-                            } else {
-                                "$objLabel • ${missionState.distanceToTargetMeters.toInt()}m"
-                            },
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                            color = TextPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        val totalSteps = missionState.totalStepsCount.coerceAtLeast(1)
+                    @Composable
+                    fun TimerBadge() {
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(MidnightAsphalt.copy(alpha = hudAlpha * 0.85f))
+                                .border(1.dp, ChampionshipGold.copy(alpha = 0.72f), RoundedCornerShape(20.dp))
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(6.dp)
-                                    .clip(CircleShape)
-                                    .background(signalColor)
+                            Icon(Icons.Rounded.Timer, contentDescription = null, tint = ChampionshipGold, modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = formatTimeSec(missionState.remainingSec),
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                                color = if (missionState.remainingSec < 12f) CrimsonAlert else TextPrimary,
+                                maxLines = 1
                             )
+                        }
+                    }
+
+                    @Composable
+                    fun ObjectiveRibbon(modifier: Modifier = Modifier) {
+                        Column(
+                            modifier = modifier
+                                .widthIn(max = 460.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(
+                                    Brush.horizontalGradient(
+                                        colors = listOf(
+                                            MidnightAsphalt.copy(alpha = hudAlpha * 0.55f),
+                                            MidnightAsphalt.copy(alpha = hudAlpha * 0.88f),
+                                            MidnightAsphalt.copy(alpha = hudAlpha * 0.55f)
+                                        )
+                                    )
+                                )
+                                .padding(horizontal = 12.dp, vertical = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
                             Text(
                                 text = if (mission.type == MissionType.FREE_ROAM) {
-                                    "$surfaceText • ${telemetry.weatherMode.labelEn}"
+                                    telemetry.activeStreetName
                                 } else {
-                                    "Step ${missionState.checkpointIndex + 1}/$totalSteps • ${telemetry.activeDistrict.labelEn}"
+                                    "$objLabel • ${missionState.distanceToTargetMeters.toInt()}m"
                                 },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = TextSecondary
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = TextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            val totalSteps = missionState.totalStepsCount.coerceAtLeast(1)
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(signalColor)
+                                )
+                                Text(
+                                    text = if (mission.type == MissionType.FREE_ROAM) {
+                                        "$surfaceText • ${telemetry.weatherMode.labelEn}"
+                                    } else {
+                                        "Step ${missionState.checkpointIndex + 1}/$totalSteps • ${telemetry.activeDistrict.labelEn}"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+
+                    if (useCompactTopGrid) {
+                        if (mission.type != MissionType.FREE_ROAM) {
+                            TimerBadge()
+                        }
+                        ObjectiveRibbon()
+                    } else {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (mission.type != MissionType.FREE_ROAM) {
+                                TimerBadge()
+                            }
+                            ObjectiveRibbon()
+                        }
+                    }
+
+                    // Dynamic Alert / Evasion / POI Banner
+                    if (police.wantedStars > 0 && police.isEvading) {
+                        EventPill("${strings.evadingLabel} ${(police.evasionProgress * 100).toInt()}%", ElectricCyan)
+                    } else if (telemetry.nearbyPoi != null) {
+                        val poiName = if (settings.language == AppLanguage.KISWAHILI) telemetry.nearbyPoi.nameSw else telemetry.nearbyPoi.nameEn
+                        EventPill("$poiName — Tap USE", Color(telemetry.nearbyPoi.type.colorHex))
+                    } else if (vehicle.isRefueling) {
+                        EventPill(strings.repairingBanner, EmeraldFuel)
+                    } else if (vehicle.isDrifting) {
+                        EventPill("${strings.drifting} • ${vehicle.driftScore} PTS", ChampionshipGold)
+                    } else if (vehicle.damageTier == VehicleDamageTier.HEAVY) {
+                        EventPill(strings.damageHeavy, CrimsonAlert)
+                    } else if (missionState.recentEventBanner != null) {
+                        EventPill(missionState.recentEventBanner, ElectricCyan)
+                    }
+
+                    // Story Dialogue Banner
+                    val dSpeaker = missionState.activeDialogueSpeaker
+                    val dBody = if (settings.language == AppLanguage.KISWAHILI) missionState.activeDialogueSw else missionState.activeDialogueEn
+                    if (!dSpeaker.isNullOrBlank() && !dBody.isNullOrBlank() && !showModal) {
+                        Row(
+                            modifier = Modifier
+                                .widthIn(max = 460.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(MidnightAsphalt.copy(alpha = 0.88f))
+                                .border(1.dp, ChampionshipGold.copy(alpha = 0.7f), RoundedCornerShape(14.dp))
+                                .clickable(onClick = onDismissDialogue)
+                                .padding(horizontal = 12.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "$dSpeaker: ",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                                color = ChampionshipGold
+                            )
+                            Text(
+                                text = dBody,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextPrimary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
                 }
 
-                // Dynamic Alert / Evasion / POI Banner
-                if (police.wantedStars > 0 && police.isEvading) {
-                    EventPill("${strings.evadingLabel} ${(police.evasionProgress * 100).toInt()}%", ElectricCyan)
-                } else if (telemetry.nearbyPoi != null) {
-                    val poiName = if (settings.language == AppLanguage.KISWAHILI) telemetry.nearbyPoi.nameSw else telemetry.nearbyPoi.nameEn
-                    EventPill("$poiName — Tap USE", Color(telemetry.nearbyPoi.type.colorHex))
-                } else if (vehicle.isRefueling) {
-                    EventPill(strings.repairingBanner, EmeraldFuel)
-                } else if (vehicle.isDrifting) {
-                    EventPill("${strings.drifting} • ${vehicle.driftScore} PTS", ChampionshipGold)
-                } else if (vehicle.damageTier == VehicleDamageTier.HEAVY) {
-                    EventPill(strings.damageHeavy, CrimsonAlert)
-                } else if (missionState.recentEventBanner != null) {
-                    EventPill(missionState.recentEventBanner, ElectricCyan)
-                }
-
-                // Story Dialogue Banner
-                val dSpeaker = missionState.activeDialogueSpeaker
-                val dBody = if (settings.language == AppLanguage.KISWAHILI) missionState.activeDialogueSw else missionState.activeDialogueEn
-                if (!dSpeaker.isNullOrBlank() && !dBody.isNullOrBlank() && !showModal) {
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(MidnightAsphalt.copy(alpha = 0.88f))
-                            .border(1.dp, ChampionshipGold.copy(alpha = 0.7f), RoundedCornerShape(14.dp))
-                            .clickable(onClick = onDismissDialogue)
-                            .padding(horizontal = 14.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "$dSpeaker: ",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
-                            color = ChampionshipGold
-                        )
-                        Text(
-                            text = dBody,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = TextPrimary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
+                // TOP-RIGHT: Scrimmed $Credits + 1..5 Wanted Stars + HP & Armor
+                CrimeCityStatusPanel(
+                    credits = career.credits,
+                    playerHealth = vehicle.playerHealth,
+                    playerMaxHealth = vehicle.playerMaxHealth,
+                    armorLevel = career.armorLevel,
+                    policeState = police,
+                    hudOpacity = hudAlpha
+                )
             }
-
-            // TOP-RIGHT: Scrimmed $Credits + 1..5 Wanted Stars + HP & Armor
-            CrimeCityStatusPanel(
-                credits = career.credits,
-                playerHealth = vehicle.playerHealth,
-                playerMaxHealth = vehicle.playerMaxHealth,
-                armorLevel = career.armorLevel,
-                policeState = police,
-                hudOpacity = hudAlpha,
-                modifier = Modifier.align(Alignment.TopEnd)
-            )
 
             // BOTTOM ACTION CONTROLS
             if (!showModal) {

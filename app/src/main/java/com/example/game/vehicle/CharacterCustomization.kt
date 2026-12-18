@@ -5,6 +5,7 @@ import androidx.compose.runtime.Immutable
 import com.google.android.filament.Colors
 import com.google.android.filament.MaterialInstance
 import com.google.android.filament.gltfio.FilamentAsset
+import com.google.android.filament.gltfio.FilamentInstance
 
 @Immutable
 enum class CharacterOutfit(
@@ -26,60 +27,60 @@ enum class CharacterOutfit(
         id = "tanzania_pride",
         labelEn = "Tanzania Pride",
         labelSw = "Uzalendo Tanzania",
-        shirtR = 0.22f,
-        shirtG = 0.30f,
-        shirtB = 0.40f,
-        pantsR = 0.34f,
-        pantsG = 0.42f,
-        pantsB = 0.56f,
-        sneakerR = 0.94f,
-        sneakerG = 0.95f,
-        sneakerB = 0.97f,
+        shirtR = 0.56f,
+        shirtG = 0.78f,
+        shirtB = 1.00f,
+        pantsR = 0.64f,
+        pantsG = 0.76f,
+        pantsB = 0.96f,
+        sneakerR = 0.96f,
+        sneakerG = 0.97f,
+        sneakerB = 0.99f,
         showsTanzaniaBadge = true
     ),
     DAR_SYNDICATE(
         id = "dar_syndicate",
         labelEn = "Dar Syndicate",
         labelSw = "Suti ya Jiji",
-        shirtR = 0.76f,
-        shirtG = 0.18f,
-        shirtB = 0.20f,
-        pantsR = 0.26f,
-        pantsG = 0.28f,
-        pantsB = 0.33f,
-        sneakerR = 0.90f,
-        sneakerG = 0.90f,
-        sneakerB = 0.92f,
+        shirtR = 0.98f,
+        shirtG = 0.42f,
+        shirtB = 0.38f,
+        pantsR = 0.52f,
+        pantsG = 0.56f,
+        pantsB = 0.64f,
+        sneakerR = 0.92f,
+        sneakerG = 0.92f,
+        sneakerB = 0.94f,
         showsTanzaniaBadge = true
     ),
     COASTAL_RUNNER(
         id = "coastal_runner",
         labelEn = "Coastal Runner",
         labelSw = "Mtindo wa Pwani",
-        shirtR = 0.14f,
-        shirtG = 0.68f,
-        shirtB = 0.36f,
-        pantsR = 0.32f,
-        pantsG = 0.44f,
-        pantsB = 0.62f,
-        sneakerR = 0.96f,
-        sneakerG = 0.80f,
-        sneakerB = 0.20f,
+        shirtR = 0.40f,
+        shirtG = 0.94f,
+        shirtB = 0.58f,
+        pantsR = 0.60f,
+        pantsG = 0.74f,
+        pantsB = 0.94f,
+        sneakerR = 0.98f,
+        sneakerG = 0.84f,
+        sneakerB = 0.28f,
         showsTanzaniaBadge = true
     ),
     NIGHT_ENFORCER(
         id = "night_enforcer",
         labelEn = "Night Enforcer",
         labelSw = "Mtendaji Usiku",
-        shirtR = 0.18f,
-        shirtG = 0.42f,
-        shirtB = 0.78f,
-        pantsR = 0.28f,
-        pantsG = 0.32f,
-        pantsB = 0.40f,
-        sneakerR = 0.42f,
-        sneakerG = 0.45f,
-        sneakerB = 0.50f,
+        shirtR = 0.46f,
+        shirtG = 0.66f,
+        shirtB = 0.98f,
+        pantsR = 0.48f,
+        pantsG = 0.54f,
+        pantsB = 0.64f,
+        sneakerR = 0.62f,
+        sneakerG = 0.65f,
+        sneakerB = 0.72f,
         showsTanzaniaBadge = false
     );
 
@@ -112,20 +113,20 @@ object CharacterMaterialStyler {
                         safeSetColor(
                             mi,
                             "baseColorFactor",
-                            (outfit.shirtR * 1.1f).coerceIn(0.18f, 0.95f),
-                            (outfit.shirtG * 1.1f).coerceIn(0.18f, 0.95f),
-                            (outfit.shirtB * 1.1f).coerceIn(0.18f, 0.95f)
+                            (outfit.shirtR * 1.05f).coerceIn(0.28f, 0.98f),
+                            (outfit.shirtG * 1.05f).coerceIn(0.28f, 0.98f),
+                            (outfit.shirtB * 1.05f).coerceIn(0.28f, 0.98f)
                         )
                     }
-                    safeSetFloat(mi, "roughnessFactor", 0.76f)
+                    safeSetFloat(mi, "roughnessFactor", 0.72f)
                 }
                 name.contains("Denim", ignoreCase = true) -> {
                     safeSetColor(mi, "baseColorFactor", outfit.pantsR, outfit.pantsG, outfit.pantsB)
-                    safeSetFloat(mi, "roughnessFactor", 0.82f)
+                    safeSetFloat(mi, "roughnessFactor", 0.78f)
                 }
                 name.contains("Sneaker", ignoreCase = true) || name.contains("Sole", ignoreCase = true) -> {
                     safeSetColor(mi, "baseColorFactor", outfit.sneakerR, outfit.sneakerG, outfit.sneakerB)
-                    safeSetFloat(mi, "roughnessFactor", 0.46f)
+                    safeSetFloat(mi, "roughnessFactor", 0.44f)
                 }
                 name.contains("Skin_3", ignoreCase = true) -> {
                     if (isPhase2Protagonist) {
@@ -134,7 +135,7 @@ object CharacterMaterialStyler {
                     } else {
                         safeSetColor(mi, "baseColorFactor", 0.42f, 0.25f, 0.17f)
                     }
-                    safeSetFloat(mi, "roughnessFactor", 0.58f)
+                    safeSetFloat(mi, "roughnessFactor", 0.50f)
                 }
                 name.contains("Face", ignoreCase = true) -> {
                     if (isPhase2Protagonist) {
@@ -142,7 +143,7 @@ object CharacterMaterialStyler {
                     } else {
                         safeSetColor(mi, "baseColorFactor", 0.65f, 0.44f, 0.34f)
                     }
-                    safeSetFloat(mi, "roughnessFactor", 0.58f)
+                    safeSetFloat(mi, "roughnessFactor", 0.50f)
                 }
             }
         }
@@ -153,7 +154,15 @@ object CharacterMaterialStyler {
         npcId: String,
         isPhase2Model: Boolean = false
     ) {
-        val materials = runCatching { asset.instance.materialInstances }.getOrNull() ?: return
+        applyNpcVariant(asset.instance, npcId, isPhase2Model)
+    }
+
+    fun applyNpcVariant(
+        instance: FilamentInstance,
+        npcId: String,
+        isPhase2Model: Boolean = false
+    ) {
+        val materials = runCatching { instance.materialInstances }.getOrNull() ?: return
         val palette = listOf(
             floatArrayOf(0.86f, 0.62f, 0.18f), // Gold/Amber broker
             floatArrayOf(0.18f, 0.58f, 0.78f), // Coastal Cyan fixer

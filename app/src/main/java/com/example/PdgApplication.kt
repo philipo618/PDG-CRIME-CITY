@@ -12,7 +12,7 @@ class PdgApplication : Application() {
     val settingsStore by lazy { SettingsStore(this) }
     val assetManifestRepository by lazy { AssetManifestRepository(this) }
     val careerRepository by lazy { CareerRepository(database.pdgDao()) }
-    val audioEngine by lazy { PdgAudioEngine() }
+    val audioEngine by lazy { PdgAudioEngine(this) }
 
     override fun onTerminate() {
         super.onTerminate()

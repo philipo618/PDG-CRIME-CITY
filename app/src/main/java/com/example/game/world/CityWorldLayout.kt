@@ -39,7 +39,8 @@ enum class WorldPoiType(
     GAS_STATION("Gas Station", "Kituo cha Mafuta", 0xFFF59E0B, 0.96f, 0.62f, 0.04f),
     POLICE_HQ("Police Station", "Kituo cha Polisi", 0xFF60A5FA, 0.25f, 0.55f, 0.98f),
     WAREHOUSE("Port Warehouse", "Ghala la Mizigo", 0xFFFB923C, 0.98f, 0.57f, 0.24f),
-    AIRPORT("Airport Apron", "Uwanja wa Ndege", 0xFFA78BFA, 0.65f, 0.55f, 0.98f)
+    AIRPORT("Airport Apron", "Uwanja wa Ndege", 0xFFA78BFA, 0.65f, 0.55f, 0.98f),
+    HOSPITAL("Hospital", "Hospitali", 0xFF2DD4BF, 0.18f, 0.83f, 0.75f)
 }
 
 data class WorldPoi(
@@ -270,6 +271,26 @@ object CityWorldLayout {
             x = 68.0f,
             z = 66.0f,
             interactRadius = 8.0f
+        ),
+        WorldPoi(
+            id = "poi_hospital_coco",
+            nameEn = "Coco Beach Coastal Clinic",
+            nameSw = "Zahanati ya Coco Beach",
+            type = WorldPoiType.HOSPITAL,
+            district = CityDistrict.BEACH_FRONT,
+            x = -62.7f,
+            z = 62.7f,
+            interactRadius = 7.5f
+        ),
+        WorldPoi(
+            id = "poi_hospital_muhimbili",
+            nameEn = "Muhimbili East Hospital",
+            nameSw = "Hospitali ya Muhimbili",
+            type = WorldPoiType.HOSPITAL,
+            district = CityDistrict.AIRPORT,
+            x = 62.7f,
+            z = 20.9f,
+            interactRadius = 7.5f
         )
     )
 

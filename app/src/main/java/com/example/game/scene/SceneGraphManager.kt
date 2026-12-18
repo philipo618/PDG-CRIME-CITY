@@ -11,34 +11,34 @@ class SceneGraphManager(
     private val scene: Scene
 ) {
     private val attachedAssets = mutableListOf<FilamentAsset>()
+    private val attachedInstanced = mutableMapOf<FilamentAsset, List<FilamentInstance>>()
 
     fun attachAsset(asset: FilamentAsset) {
-        if (!attachedAssets.contains(asset)) {
+        if (!attachedAssets.contains(asset) && !attachedInstanced.containsKey(asset)) {
             scene.addEntities(asset.entities)
             attachedAssets.add(asset)
         }
     }
 
     fun attachInstancedAsset(asset: FilamentAsset, instances: List<FilamentInstance>) {
-        if (!attachedAssets.contains(asset)) {
+        if (!attachedInstanced.containsKey(asset) && !attachedAssets.contains(asset)) {
             instances.forEach { inst ->
                 scene.addEntities(inst.entities)
             }
-            attachedAssets.add(asset)
+            attachedInstanced[asset] = instances
         }
     }
 
     fun detachInstancedAsset(asset: FilamentAsset, instances: List<FilamentInstance>) {
-        if (attachedAssets.remove(asset)) {
-            instances.forEach { inst ->
-                scene.removeEntities(inst.entities)
-            }
+        val tracked = attachedInstanced.remove(asset) ?: instances
+        tracked.forEach { inst ->
+            runCatching { scene.removeEntities(inst.entities) }
         }
     }
 
     fun detachAsset(asset: FilamentAsset) {
         if (attachedAssets.remove(asset)) {
-            scene.removeEntities(asset.entities)
+            runCatching { scene.removeEntities(asset.entities) }
         }
     }
 
@@ -60,9 +60,18 @@ class SceneGraphManager(
     }
 
     fun clearTracked(): List<FilamentAsset> {
-        val snapshot = attachedAssets.toList()
-        snapshot.forEach { scene.removeEntities(it.entities) }
+        val singleSnapshot = attachedAssets.toList()
+        singleSnapshot.forEach { runCatching { scene.removeEntities(it.entities) } }
         attachedAssets.clear()
-        return snapshot
+
+        val instancedSnapshot = attachedInstanced.entries.toList()
+        instancedSnapshot.forEach { (_, instances) ->
+            instances.forEach { inst ->
+                runCatching { scene.removeEntities(inst.entities) }
+            }
+        }
+        attachedInstanced.clear()
+
+        return singleSnapshot + instancedSnapshot.map { it.key }
     }
 }

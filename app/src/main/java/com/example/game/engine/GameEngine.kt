@@ -1,6 +1,7 @@
 package com.example.game.engine
 
 import android.content.Context
+import android.util.Log
 import android.view.Choreographer
 import android.view.SurfaceView
 import com.example.data.local.CameraViewMode
@@ -38,9 +39,12 @@ import com.example.game.world.TrafficAndPedestrianSim
 import com.example.game.world.TrafficSignalPhase
 import com.example.game.world.WorldEnvironmentManager
 import com.example.game.world.WorldPoi
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -69,6 +73,7 @@ data class MinimapBlip(
 
 data class DrivingHudTelemetry(
     val isWorldReady: Boolean = false,
+    val worldLoadError: String? = null,
     val vehicleState: VehiclePhysicsState = VehiclePhysicsState(),
     val missionProgress: MissionProgress = MissionProgress(MissionCatalog.FREE_ROAM),
     val policeState: PolicePursuitState = PolicePursuitState(),
@@ -121,7 +126,16 @@ class GameEngine(
     val trafficSim = TrafficAndPedestrianSim()
     val worldScene = DrivingWorldScene(assetLoader, sceneGraph, host.engine, context.applicationContext)
 
-    private val scope = CoroutineScope(Dispatchers.Main + Job())
+    private val engineExceptionHandler = CoroutineExceptionHandler { _, throwable ->
+        if (throwable is CancellationException) return@CoroutineExceptionHandler
+        Log.e("PDG_ENGINE", "Async world mount failed", throwable)
+        if (lifecycleState != EngineLifecycleState.RELEASED) {
+            worldLoadError = throwable.localizedMessage ?: "Failed to load city scene"
+            publishTelemetry()
+        }
+    }
+    private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob() + engineExceptionHandler)
+    private var mountJob: Job? = null
     private val choreographer = Choreographer.getInstance()
 
     private var customWaypoint: Pair<Float, Float>? = initialWaypoint
@@ -152,6 +166,7 @@ class GameEngine(
     private var hudPublishAccum = 0f
     private var beaconSpinDeg = 0f
     private var worldLoaded = false
+    private var worldLoadError: String? = null
     private var outcomeReported = false
 
     private val frameCallback = object : Choreographer.FrameCallback {
@@ -173,28 +188,54 @@ class GameEngine(
         audioEngine.applyVolumeSettings(
             enabled = initialSettings.soundEnabled,
             engineVol = initialSettings.engineVolume,
-            sfxVol = initialSettings.sfxVolume
+            sfxVol = initialSettings.sfxVolume,
+            musicVol = initialSettings.musicVolume
         )
         physics.configureCharacterStats(initialMaxHp, initialStaminaLevel, initialArmorLevel)
         policeManager.reset(jammerLevel)
         startSession(initialMission, activeVehicleSpec, initialUpgrades)
+        launchWorldLoad()
+    }
 
-        scope.launch {
-            worldScene.mountCityAndActors(
-                quality = settings.graphicsQuality,
-                playerSpec = activeVehicleSpec,
-                characterOutfit = activeOutfit,
-                trafficAgents = trafficSim.trafficAgents,
-                pedestrians = trafficSim.pedestrianAgents,
-                initialTimeOfDay = settings.timeOfDay,
-                onPlayerLoaded = { asset, wheels, roofSign, lamps ->
-                    vehicleController.bindAsset(host.engine, asset)
-                    vehicleController.bindProceduralAttachments(wheels, roofSign, lamps)
-                    vehicleController.syncVisuals(host.engine, sceneGraph, asset, 0.016f)
+    fun retryWorldLoad() {
+        if (lifecycleState == EngineLifecycleState.RELEASED) return
+        if (worldLoaded || mountJob?.isActive == true) return
+        launchWorldLoad()
+    }
+
+    private fun launchWorldLoad() {
+        worldLoadError = null
+        publishTelemetry()
+        mountJob?.cancel()
+        mountJob = scope.launch {
+            try {
+                worldScene.mountCityAndActors(
+                    quality = settings.graphicsQuality,
+                    playerSpec = activeVehicleSpec,
+                    characterOutfit = activeOutfit,
+                    trafficAgents = trafficSim.trafficAgents,
+                    pedestrians = trafficSim.pedestrianAgents,
+                    initialTimeOfDay = settings.timeOfDay,
+                    onPlayerLoaded = { asset, wheels, roofSign, lamps ->
+                        if (lifecycleState == EngineLifecycleState.RELEASED) return@mountCityAndActors
+                        vehicleController.bindAsset(host.engine, asset)
+                        vehicleController.bindProceduralAttachments(wheels, roofSign, lamps)
+                        vehicleController.syncVisuals(host.engine, sceneGraph, asset, 0.016f)
+                    }
+                )
+                if (lifecycleState == EngineLifecycleState.RELEASED) return@launch
+                worldLoaded = true
+                worldLoadError = null
+                publishTelemetry()
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                Log.e("PDG_ENGINE", "City scene load crashed", t)
+                if (lifecycleState != EngineLifecycleState.RELEASED) {
+                    worldLoadError = t.localizedMessage ?: "Unable to initialize 3D city scene"
+                    publishTelemetry()
                 }
-            )
-            worldLoaded = true
-            publishTelemetry()
+            }
         }
     }
 
@@ -263,7 +304,8 @@ class GameEngine(
         audioEngine.applyVolumeSettings(
             enabled = newSettings.soundEnabled,
             engineVol = newSettings.engineVolume,
-            sfxVol = newSettings.sfxVolume
+            sfxVol = newSettings.sfxVolume,
+            musicVol = newSettings.musicVolume
         )
         if (lifecycleState == EngineLifecycleState.RUNNING &&
             newSettings.steeringMode == SteeringMode.TILT
@@ -589,7 +631,8 @@ class GameEngine(
                 playerSpec = activeVehicleSpec,
                 signalPhase = trafficSim.signalPhase,
                 customWaypoint = customWaypoint,
-                cameraMode = settings.cameraMode
+                cameraMode = settings.cameraMode,
+                weatherMode = settings.weatherMode
             )
             val targetFov = cameraController.updateFollowCamera(
                 camera = host.camera,
@@ -651,6 +694,7 @@ class GameEngine(
         }
         _telemetry.value = DrivingHudTelemetry(
             isWorldReady = worldLoaded,
+            worldLoadError = worldLoadError,
             vehicleState = st,
             missionProgress = missionManager.state,
             policeState = policeManager.state,

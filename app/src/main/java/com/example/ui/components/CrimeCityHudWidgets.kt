@@ -854,6 +854,19 @@ fun PoiInteractionModal(
                         onPurchaseService(80, "Tank filled & vehicle repaired!", "REPAIR_VEHICLE")
                     }
                 }
+                WorldPoiType.HOSPITAL -> {
+                    PoiActionButton("Emergency ER Trauma Care (Full HP)", "$100", EmeraldFuel) {
+                        onPurchaseService(100, "ER trauma care — Full HP restored!", "HEAL_FULL")
+                    }
+                    PoiActionButton("Paramedic First-Aid Patch (+60 HP)", "$40", accent) {
+                        onPurchaseService(40, "+60 HP patched up!", "HEAL_60")
+                    }
+                    val vitLv = ((career.playerMaxHealth - 100f) / 25f).toInt() + 1
+                    val vitCost = CharacterPerkType.MAX_HEALTH_TONIC.baseCost * vitLv
+                    PoiActionButton("Medical Conditioning Max HP (Lv.$vitLv/5)", if (vitLv >= 5) "MAX" else "$$vitCost", ElectricCyan) {
+                        onUpgradePerk(CharacterPerkType.MAX_HEALTH_TONIC)
+                    }
+                }
                 else -> {
                     PoiActionButton("Clear Wanted Bribe (Syndicate Fixer)", "$300", NitroCoral) {
                         onPurchaseService(300, "Fixer cleared police heat!", "SAFEHOUSE_REST")

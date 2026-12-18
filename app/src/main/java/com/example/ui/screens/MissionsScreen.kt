@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,8 +21,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -119,7 +122,12 @@ fun MissionsScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     IconButton(
                         onClick = onBack,
                         modifier = Modifier
@@ -134,15 +142,19 @@ fun MissionsScreen(
                             tint = TextPrimary
                         )
                     }
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(10.dp))
                     Text(
                         text = strings.missions.uppercase(),
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = TextPrimary
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black),
+                        color = TextPrimary,
+                        maxLines = 1
                     )
-                    Spacer(Modifier.width(16.dp))
+                    Spacer(Modifier.width(12.dp))
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         TabChip(
                             label = strings.storyModeTab,
                             selected = activeTabIndex == 0,
@@ -166,9 +178,11 @@ fun MissionsScreen(
             }
 
             if (activeTabIndex == 0) {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     ChapterFilterChip("All (20)", selectedChapter == 0) { selectedChapter = 0 }
@@ -289,14 +303,21 @@ fun MissionsScreen(
                         .clip(RoundedCornerShape(18.dp))
                         .background(DeepCarbon)
                         .border(1.5.dp, CardBorderCarbon, RoundedCornerShape(18.dp))
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.SpaceBetween
+                        .padding(12.dp)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
                         Text(
                             text = selTitle,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = ChampionshipGold
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = ChampionshipGold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                         if (selectedMission.isStoryMission) {
                             val chMeta = StoryCatalog.chapters.firstOrNull { it.chapterNumber == selectedMission.storyChapter }
@@ -304,16 +325,18 @@ fun MissionsScreen(
                                 Text(
                                     text = if (language == AppLanguage.KISWAHILI) chMeta.titleSw else chMeta.titleEn,
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = ElectricCyan
+                                    color = ElectricCyan,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
                         Text(
                             text = selectedMission.subtitle,
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodySmall,
                             color = TextPrimary
                         )
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(2.dp))
                         if (selectedMission.isStoryMission) {
                             DetailStat("Contact", selectedMission.contactName, ElectricCyan)
                             DetailStat("Objectives", "${selectedMission.storySteps.size} Steps")
@@ -329,6 +352,7 @@ fun MissionsScreen(
                         DetailStat("Best Time", formatTimeSec(selRecord?.bestTimeSec), EmeraldFuel)
                     }
 
+                    Spacer(Modifier.height(8.dp))
                     Button(
                         onClick = { if (isSelectedUnlocked) onStartMission(selectedMission) },
                         enabled = isSelectedUnlocked,
@@ -341,7 +365,7 @@ fun MissionsScreen(
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(50.dp)
+                            .height(48.dp)
                             .testTag("missions_start_button")
                     ) {
                         if (!isSelectedUnlocked) {
@@ -349,7 +373,9 @@ fun MissionsScreen(
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = "Complete Story #${selectedMission.storyNumber - 1} First",
-                                style = MaterialTheme.typography.labelLarge
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         } else {
                             Text(
@@ -439,10 +465,24 @@ private fun MedalCircle(earned: Boolean, color: Color) {
 private fun DetailStat(label: String, value: String, valueColor: Color = TextPrimary) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text = label, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-        Text(text = value, style = MaterialTheme.typography.labelLarge, color = valueColor)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = TextSecondary,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelMedium,
+            color = valueColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

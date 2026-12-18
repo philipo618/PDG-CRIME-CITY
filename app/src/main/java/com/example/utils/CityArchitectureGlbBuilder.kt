@@ -182,11 +182,15 @@ object CityArchitectureGlbBuilder {
         }
         val parts = mutableListOf(
             BoxMeshPart(-5.1f, 5.1f, 0f, 12.8f, -3.7f, 3.7f, "arch_facade", stucco, roughness = 0.80f, texSlot = TexSlot.BRICK_FACADE),
+            BoxMeshPart(-5.25f, 5.25f, 0f, 0.85f, -3.85f, 3.85f, "arch_plinth", floatArrayOf(0.32f, 0.31f, 0.30f, 1f), roughness = 0.86f, texSlot = TexSlot.SIDEWALK_PAVER),
             BoxMeshPart(-4.2f, 4.2f, 0.3f, 2.8f, -3.76f, 3.76f, "arch_shopfront_glass", floatArrayOf(0.95f, 0.95f, 0.95f, 1f), roughness = 0.25f, texSlot = TexSlot.SHOPFRONT),
+            BoxMeshPart(-3.6f, 3.6f, 2.85f, 3.25f, 3.7f, 4.55f, "arch_canopy", floatArrayOf(0.14f, 0.46f, 0.54f, 1f), roughness = 0.48f),
             BoxMeshPart(-4.2f, 4.2f, 3.2f, 11.8f, -3.78f, 3.78f, "arch_window_glass", glassColor(), emissiveColor = floatArrayOf(0.05f, 0.06f, 0.08f), metallic = 0.55f, roughness = 0.20f, texSlot = TexSlot.CURTAIN_GLASS),
+            BoxMeshPart(-5.18f, -4.55f, 0f, 13.0f, -3.84f, 3.84f, "arch_facade", stucco, roughness = 0.78f, texSlot = TexSlot.OFFICE_CONCRETE),
+            BoxMeshPart(4.55f, 5.18f, 0f, 13.0f, -3.84f, 3.84f, "arch_facade", stucco, roughness = 0.78f, texSlot = TexSlot.OFFICE_CONCRETE),
             BoxMeshPart(-1.7f, -1.0f, 0f, 12.8f, -3.86f, 3.86f, "arch_facade", stucco, roughness = 0.78f, texSlot = TexSlot.OFFICE_CONCRETE),
             BoxMeshPart(1.0f, 1.7f, 0f, 12.8f, -3.86f, 3.86f, "arch_facade", stucco, roughness = 0.78f, texSlot = TexSlot.OFFICE_CONCRETE),
-            BoxMeshPart(-5.3f, 5.3f, 12.6f, 13.4f, -3.9f, 3.9f, "arch_trim", floatArrayOf(0.36f, 0.33f, 0.30f, 1f), roughness = 0.8f, texSlot = TexSlot.OFFICE_CONCRETE),
+            BoxMeshPart(-5.3f, 5.3f, 12.6f, 13.4f, -3.9f, 3.9f, "arch_trim", floatArrayOf(0.32f, 0.29f, 0.26f, 1f), roughness = 0.8f, texSlot = TexSlot.OFFICE_CONCRETE),
             BoxMeshPart(-1.6f, 1.6f, 13.4f, 14.3f, -1.2f, 1.2f, "arch_roof", floatArrayOf(0.34f, 0.36f, 0.40f, 1f), roughness = 0.75f, texSlot = TexSlot.CORRUGATED),
             BoxMeshPart(2.2f, 3.4f, 13.4f, 14.7f, -1.8f, -0.6f, "arch_simtank", floatArrayOf(0.08f, 0.44f, 0.78f, 1f), roughness = 0.36f)
         )
@@ -209,16 +213,22 @@ object CityArchitectureGlbBuilder {
             1 -> floatArrayOf(0.18f, 0.44f, 0.34f, 1f)
             else -> floatArrayOf(0.22f, 0.34f, 0.50f, 1f)
         }
+        val trim = floatArrayOf(0.32f, 0.28f, 0.24f, 1f)
         return listOf(
             BoxMeshPart(-3.9f, 3.9f, 0f, 0.45f, -3.4f, 3.4f, "arch_plinth", floatArrayOf(0.45f, 0.44f, 0.42f, 1f), roughness = 0.85f, texSlot = TexSlot.SIDEWALK_PAVER),
             BoxMeshPart(-3.6f, 3.6f, 0.45f, 3.6f, -3.0f, 2.8f, "arch_facade", wall, roughness = 0.82f, texSlot = TexSlot.BRICK_FACADE),
-            // Front glazed windows + window sills
+            // Front & side glazed windows + mullions
             BoxMeshPart(-2.7f, -1.2f, 1.3f, 2.6f, 2.75f, 2.88f, "arch_window_glass", glassColor(), emissiveColor = floatArrayOf(0.05f, 0.06f, 0.07f), metallic = 0.5f, roughness = 0.18f, texSlot = TexSlot.CURTAIN_GLASS),
-            BoxMeshPart(-2.85f, -1.05f, 1.15f, 1.32f, 2.75f, 3.04f, "arch_trim", floatArrayOf(0.44f, 0.42f, 0.40f, 1f), roughness = 0.78f),
+            BoxMeshPart(-2.85f, -1.05f, 1.15f, 1.32f, 2.75f, 3.04f, "arch_trim", trim, roughness = 0.78f),
             BoxMeshPart(1.2f, 2.7f, 1.3f, 2.6f, 2.75f, 2.88f, "arch_window_glass", glassColor(), emissiveColor = floatArrayOf(0.05f, 0.06f, 0.07f), metallic = 0.5f, roughness = 0.18f, texSlot = TexSlot.CURTAIN_GLASS),
-            BoxMeshPart(1.05f, 2.85f, 1.15f, 1.32f, 2.75f, 3.04f, "arch_trim", floatArrayOf(0.44f, 0.42f, 0.40f, 1f), roughness = 0.78f),
+            BoxMeshPart(1.05f, 2.85f, 1.15f, 1.32f, 2.75f, 3.04f, "arch_trim", trim, roughness = 0.78f),
+            BoxMeshPart(-3.66f, 3.66f, 1.35f, 2.55f, -1.4f, 0.8f, "arch_window_glass", glassColor(), emissiveColor = floatArrayOf(0.04f, 0.05f, 0.07f), metallic = 0.48f, roughness = 0.20f, texSlot = TexSlot.CURTAIN_GLASS),
+            // Veranda doorway & columns
             BoxMeshPart(-0.55f, 0.55f, 0.45f, 2.55f, 2.74f, 2.86f, "arch_door", floatArrayOf(0.32f, 0.18f, 0.10f, 1f), roughness = 0.65f),
+            BoxMeshPart(-3.55f, -3.28f, 0.35f, 3.6f, 3.28f, 3.55f, "arch_trim", trim, roughness = 0.72f),
+            BoxMeshPart(3.28f, 3.55f, 0.35f, 3.6f, 3.28f, 3.55f, "arch_trim", trim, roughness = 0.72f),
             BoxMeshPart(-3.7f, 3.7f, 0f, 0.35f, 2.8f, 3.6f, "arch_veranda", floatArrayOf(0.56f, 0.54f, 0.52f, 1f), roughness = 0.85f, texSlot = TexSlot.SIDEWALK_PAVER),
+            BoxMeshPart(-4.2f, 4.2f, 3.50f, 3.65f, -3.5f, 3.65f, "arch_trim", trim, roughness = 0.72f),
             BoxMeshPart(-4.15f, 4.15f, 3.6f, 4.35f, -3.45f, 3.55f, "arch_roof", roof, metallic = 0.28f, roughness = 0.52f, texSlot = TexSlot.CORRUGATED),
             BoxMeshPart(-3.0f, 3.0f, 4.35f, 5.15f, -2.35f, 2.35f, "arch_roof", roof, metallic = 0.28f, roughness = 0.52f, texSlot = TexSlot.CORRUGATED)
         )
@@ -296,10 +306,14 @@ object CityArchitectureGlbBuilder {
 
     private fun buildCommercialPlazaParts(variant: Int): List<BoxMeshPart> {
         val facade = if (variant % 2 == 0) floatArrayOf(0.72f, 0.66f, 0.58f, 1f) else floatArrayOf(0.56f, 0.63f, 0.70f, 1f)
+        val trim = floatArrayOf(0.24f, 0.26f, 0.30f, 1f)
         return listOf(
             BoxMeshPart(-4.8f, 4.8f, 0f, 3.8f, -4.0f, 4.0f, "arch_window_glass", floatArrayOf(0.95f, 0.95f, 0.95f, 1f), emissiveColor = floatArrayOf(0.08f, 0.09f, 0.10f), metallic = 0.55f, roughness = 0.20f, texSlot = TexSlot.SHOPFRONT),
             BoxMeshPart(-4.8f, 4.8f, 3.8f, 10.8f, -4.0f, 4.0f, "arch_facade", facade, roughness = 0.72f, texSlot = TexSlot.BRICK_FACADE),
             BoxMeshPart(-3.9f, 3.9f, 4.6f, 10.0f, -4.08f, 4.08f, "arch_window_glass", glassColor(), emissiveColor = floatArrayOf(0.04f, 0.06f, 0.09f), metallic = 0.62f, roughness = 0.16f, texSlot = TexSlot.CURTAIN_GLASS),
+            BoxMeshPart(-4.9f, -4.3f, 0f, 10.8f, -4.15f, 4.15f, "arch_facade", facade, roughness = 0.68f, texSlot = TexSlot.OFFICE_CONCRETE),
+            BoxMeshPart(4.3f, 4.9f, 0f, 10.8f, -4.15f, 4.15f, "arch_facade", facade, roughness = 0.68f, texSlot = TexSlot.OFFICE_CONCRETE),
+            BoxMeshPart(-0.35f, 0.35f, 3.8f, 10.8f, -4.15f, 4.15f, "arch_trim", trim, roughness = 0.58f),
             BoxMeshPart(-5.0f, 5.0f, 3.5f, 4.15f, -4.5f, 4.5f, "arch_canopy", floatArrayOf(0.24f, 0.28f, 0.34f, 1f), roughness = 0.48f),
             BoxMeshPart(-5.0f, 5.0f, 10.8f, 11.5f, -4.2f, 4.2f, "arch_roof", floatArrayOf(0.28f, 0.30f, 0.33f, 1f), roughness = 0.72f, texSlot = TexSlot.CORRUGATED)
         )
@@ -355,7 +369,13 @@ object CityArchitectureGlbBuilder {
     fun buildBeachSandStripGlb(textures: Phase2Textures? = null): ByteBuffer {
         return packMultiBoxGlb(
             listOf(
-                BoxMeshPart(-12f, 12f, -0.02f, 0.06f, -112f, 112f, "arch_sand", floatArrayOf(0.92f, 0.86f, 0.72f, 1f), roughness = 0.94f, texSlot = TexSlot.SAND)
+                // Golden Dar coastline beach sand
+                BoxMeshPart(-10.5f, 9.2f, -0.02f, 0.07f, -112f, 112f, "arch_sand", floatArrayOf(0.94f, 0.87f, 0.72f, 1f), roughness = 0.94f, texSlot = TexSlot.SAND),
+                // Wet shoreline sand transition next to surf
+                BoxMeshPart(-12.2f, -10.3f, -0.04f, 0.03f, -112f, 112f, "arch_wet_sand", floatArrayOf(0.68f, 0.60f, 0.46f, 1f), roughness = 0.46f, texSlot = TexSlot.SAND),
+                // Coco Beach stone boardwalk & seawall coping beside coastal road
+                BoxMeshPart(9.0f, 11.4f, 0.02f, 0.24f, -110f, 110f, "arch_seawall_walk", floatArrayOf(0.70f, 0.68f, 0.64f, 1f), roughness = 0.82f, texSlot = TexSlot.SIDEWALK_PAVER),
+                BoxMeshPart(8.8f, 9.3f, 0.20f, 0.62f, -110f, 110f, "arch_seawall_curb", floatArrayOf(0.56f, 0.55f, 0.52f, 1f), roughness = 0.80f, texSlot = TexSlot.OFFICE_CONCRETE)
             ),
             textures
         )
@@ -364,7 +384,10 @@ object CityArchitectureGlbBuilder {
     fun buildOceanWaterGlb(textures: Phase2Textures? = null): ByteBuffer {
         return packMultiBoxGlb(
             listOf(
-                BoxMeshPart(-45f, 45f, -0.10f, -0.01f, -155f, 155f, "arch_ocean", floatArrayOf(0.05f, 0.42f, 0.60f, 0.92f), emissiveColor = floatArrayOf(0.01f, 0.06f, 0.09f), metallic = 0.35f, roughness = 0.12f, texSlot = TexSlot.OCEAN)
+                // Deep Indian Ocean horizon
+                BoxMeshPart(-45f, 41.5f, -0.10f, -0.01f, -155f, 155f, "arch_ocean", floatArrayOf(0.04f, 0.40f, 0.62f, 0.94f), emissiveColor = floatArrayOf(0.01f, 0.06f, 0.10f), metallic = 0.38f, roughness = 0.10f, texSlot = TexSlot.OCEAN),
+                // Bright turquoise shallow tide & surf foam ribbon
+                BoxMeshPart(41.2f, 45.2f, -0.06f, 0.015f, -148f, 148f, "arch_surf", floatArrayOf(0.62f, 0.90f, 0.95f, 0.86f), emissiveColor = floatArrayOf(0.10f, 0.18f, 0.22f), metallic = 0.12f, roughness = 0.24f, alphaBlend = true)
             ),
             textures
         )

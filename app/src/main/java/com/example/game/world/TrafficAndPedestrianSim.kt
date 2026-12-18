@@ -43,7 +43,10 @@ data class TrafficAgentState(
     val halfWidth: Float = 0.95f,
     val halfDepth: Float = 2.08f,
     var stuckTimerSec: Float = 0f,
-    val isBodaBoda: Boolean = false
+    val isBodaBoda: Boolean = false,
+    val isBraking: Boolean = false,
+    val isTurningLeft: Boolean = false,
+    val isTurningRight: Boolean = false
 )
 
 data class PedestrianAgentState(
@@ -208,6 +211,11 @@ class TrafficAndPedestrianSim(
             }
 
             val desiredYaw = Math.toDegrees(atan2(dx.toDouble(), dz.toDouble())).toFloat()
+            val yawDiff = normalizeSignedDeg(desiredYaw - agent.yawDeg)
+            val smoothedYaw = normalizePositiveDeg(agent.yawDeg + yawDiff * (8.0f * dt).coerceIn(0f, 1f))
+            val turningLeft = yawDiff > 12f
+            val turningRight = yawDiff < -12f
+
             val dirX = if (dist > 0.01f) dx / dist else sin(Math.toRadians(desiredYaw.toDouble())).toFloat()
             val dirZ = if (dist > 0.01f) dz / dist else cos(Math.toRadians(desiredYaw.toDouble())).toFloat()
 
@@ -247,6 +255,7 @@ class TrafficAndPedestrianSim(
                 }
             }
 
+            val braking = desiredSpeed < 1.2f || desiredSpeed < agent.speedMs - 0.8f
             val accelRate = if (desiredSpeed > agent.speedMs) 7.5f else 13.0f
             agent.speedMs += (desiredSpeed - agent.speedMs) * (accelRate * dt).coerceIn(0f, 1f)
 
@@ -260,7 +269,7 @@ class TrafficAndPedestrianSim(
                 centerZ = nz,
                 halfWidth = agent.halfWidth,
                 halfDepth = agent.halfDepth,
-                yawDeg = desiredYaw
+                yawDeg = smoothedYaw
             )
             val nearby = staticGrid.queryAabb(aiObb.minX - 0.5f, aiObb.minZ - 0.5f, aiObb.maxX + 0.5f, aiObb.maxZ + 0.5f)
             var hitObstacle = false
@@ -302,10 +311,13 @@ class TrafficAndPedestrianSim(
             trafficAgents[i] = agent.copy(
                 x = nx.coerceIn(-CityWorldLayout.WORLD_LIMIT, CityWorldLayout.WORLD_LIMIT),
                 z = nz.coerceIn(-CityWorldLayout.WORLD_LIMIT, CityWorldLayout.WORLD_LIMIT),
-                yawDeg = desiredYaw,
+                yawDeg = smoothedYaw,
                 targetNodeIdx = agent.targetNodeIdx,
                 speedMs = agent.speedMs,
-                stuckTimerSec = agent.stuckTimerSec
+                stuckTimerSec = agent.stuckTimerSec,
+                isBraking = braking,
+                isTurningLeft = turningLeft,
+                isTurningRight = turningRight
             )
         }
 
@@ -406,6 +418,41 @@ class TrafficAndPedestrianSim(
             }
             ped.animTimeSec += dt
         }
+
+        // Gentle sidewalk personal-space separation so non-chatting pedestrians don't overlap each other
+        for (i in pedestrianAgents.indices) {
+            val a = pedestrianAgents[i]
+            if (a.behaviorState == PedestrianBehaviorState.CHATTING) continue
+            for (j in i + 1 until pedestrianAgents.size) {
+                val b = pedestrianAgents[j]
+                if (b.behaviorState == PedestrianBehaviorState.CHATTING) continue
+                val sDx = b.x - a.x
+                val sDz = b.z - a.z
+                val sDist = hypot(sDx, sDz)
+                if (sDist in 0.01f..0.85f) {
+                    val push = (0.85f - sDist) * 0.35f
+                    val nx = sDx / sDist
+                    val nz = sDz / sDist
+                    a.x = (a.x - nx * push).coerceIn(-CityWorldLayout.WORLD_LIMIT, CityWorldLayout.WORLD_LIMIT)
+                    a.z = (a.z - nz * push).coerceIn(-CityWorldLayout.WORLD_LIMIT, CityWorldLayout.WORLD_LIMIT)
+                    b.x = (b.x + nx * push).coerceIn(-CityWorldLayout.WORLD_LIMIT, CityWorldLayout.WORLD_LIMIT)
+                    b.z = (b.z + nz * push).coerceIn(-CityWorldLayout.WORLD_LIMIT, CityWorldLayout.WORLD_LIMIT)
+                }
+            }
+        }
+    }
+
+    private fun normalizeSignedDeg(deg: Float): Float {
+        var a = deg % 360f
+        if (a > 180f) a -= 360f
+        if (a < -180f) a += 360f
+        return a
+    }
+
+    private fun normalizePositiveDeg(deg: Float): Float {
+        var a = deg % 360f
+        if (a < 0f) a += 360f
+        return a
     }
 
     fun colliders(): List<TrafficCollider> =

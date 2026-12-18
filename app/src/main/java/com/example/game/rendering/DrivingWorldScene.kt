@@ -6,6 +6,7 @@ import android.util.Log
 import com.example.data.local.CameraViewMode
 import com.example.data.local.GraphicsQuality
 import com.example.data.local.TimeOfDay
+import com.example.data.local.WeatherMode
 import com.example.game.missions.MissionProgress
 import com.example.game.missions.MissionType
 import com.example.game.missions.StoryObjectiveType
@@ -33,11 +34,15 @@ import com.example.utils.CityArchitectureGlbBuilder
 import com.example.utils.GlbProceduralGeometry
 import com.example.utils.Phase2TextureAtlas
 import com.example.utils.Phase2Textures
+import com.example.utils.VfxTexturePack
 import com.google.android.filament.Engine
 import com.google.android.filament.gltfio.FilamentAsset
 import com.google.android.filament.gltfio.FilamentInstance
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.yield
 import java.nio.ByteBuffer
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -45,7 +50,7 @@ import kotlin.math.sin
 
 data class MountedPedestrianAsset(
     val agentId: String,
-    val asset: FilamentAsset,
+    val instance: FilamentInstance,
     val usedFallback: Boolean,
     val idleClipIdx: Int,
     val walkClipIdx: Int,
@@ -65,15 +70,18 @@ class DrivingWorldScene(
         private const val PLAYER_FALLBACK_PATH = "game/models/02_CHARACTERS/casual-man.glb"
     }
 
+    @Volatile
+    private var isReleased = false
+
     private val singleAssets = mutableListOf<FilamentAsset>()
     private val instancedAssets = mutableListOf<InstancedGlbResult>()
-    private val architecturalAssets = mutableListOf<FilamentAsset>()
+    private val architecturalInstances = mutableListOf<FilamentInstance>()
     private val playerAttachments = mutableListOf<FilamentAsset>()
-    private val trafficRoofOverlays = mutableMapOf<String, FilamentAsset>()
-    private val policeAssets = mutableListOf<FilamentAsset>()
-    private val policeLightbars = mutableListOf<FilamentAsset>()
-    private var streetLightInstancedAsset: FilamentAsset? = null
-    private var trafficLightInstancedAsset: FilamentAsset? = null
+    private val trafficRoofOverlays = mutableMapOf<String, FilamentInstance>()
+    private var policeSuvInstanced: InstancedGlbResult? = null
+    private var policeLightbarInstanced: InstancedGlbResult? = null
+    private var streetLightInstancedResult: InstancedGlbResult? = null
+    private var trafficLightInstancedResult: InstancedGlbResult? = null
     private var lastSignalPhase: TrafficSignalPhase? = null
     private var currentTimeOfDay: TimeOfDay = TimeOfDay.DAYLIGHT
     private var lodFrameCounter = 0
@@ -98,13 +106,18 @@ class DrivingWorldScene(
     private var storyPickupAsset: FilamentAsset? = null
     private var storyVehicleAsset: FilamentAsset? = null
 
-    private val trafficAssets = mutableMapOf<String, FilamentAsset>()
+    private val trafficAssets = mutableMapOf<String, FilamentInstance>()
     private val pedestrianAssets = mutableListOf<MountedPedestrianAsset>()
     private val failedAssetPaths = mutableSetOf<String>()
     private var activeCharacterOutfit: CharacterOutfit = CharacterOutfit.TANZANIA_PRIDE
 
     var pedestrianFallbackTriggered: Boolean = false
         private set
+
+    private suspend fun yieldIfActive(): Boolean {
+        yield()
+        return !isReleased && currentCoroutineContext().isActive
+    }
 
     suspend fun mountCityAndActors(
         quality: GraphicsQuality,
@@ -115,9 +128,16 @@ class DrivingWorldScene(
         initialTimeOfDay: TimeOfDay = TimeOfDay.DAYLIGHT,
         onPlayerLoaded: (FilamentAsset, List<FilamentAsset>, FilamentAsset?, VehicleLampPods) -> Unit
     ) = coroutineScope {
+        if (isReleased || !currentCoroutineContext().isActive) return@coroutineScope
         activeCharacterOutfit = characterOutfit
         currentTimeOfDay = initialTimeOfDay
-        val phase2Textures: Phase2Textures? = appContext?.let { Phase2TextureAtlas.load(it) }
+
+        val phase2TexturesDeferred = async {
+            appContext?.let { Phase2TextureAtlas.loadAsync(it) }
+        }
+        val vfxTexturesDeferred = async {
+            appContext?.let { VfxTexturePack.loadAsync(it) }
+        }
         val uniquePaths = buildSet {
             add("game/models/04_INTERSECTIONS/road-intersection-4way.glb")
             add("game/models/03_ROADS/road-segment.glb")
@@ -145,10 +165,13 @@ class DrivingWorldScene(
             async { loader.readAssetBytesAsync(path).getOrNull() }
         }
         val buffers: Map<String, ByteBuffer> = buffersDeferred.mapValuesNotNull { (_, d) -> d.await() }
+        val phase2Textures: Phase2Textures? = phase2TexturesDeferred.await()
+        val vfxTextures: VfxTexturePack? = vfxTexturesDeferred.await()
+        if (isReleased || !currentCoroutineContext().isActive) return@coroutineScope
 
         // 1. Matte Tanzanian ground slab + Textured Beachfront coastal sand + Indian Ocean water horizon
         loader.createAndUploadAsset(
-            GlbProceduralGeometry.buildGroundPlaneGlb(halfSize = 136f, r = 0.14f, g = 0.17f, b = 0.14f),
+            GlbProceduralGeometry.buildGroundPlaneGlb(halfSize = 136f, r = 0.16f, g = 0.21f, b = 0.15f),
             castShadows = false,
             receiveShadows = true,
             debugName = "ground_plane"
@@ -199,9 +222,12 @@ class DrivingWorldScene(
             debugName = "airport_runways"
         )
 
+        if (!yieldIfActive()) return@coroutineScope
+
         // 2. Modular 5x5 roads & intersections
         mountPropGroup(CityWorldLayout.intersections, buffers, castShadows = false, receiveShadows = true, quality = quality)
         mountPropGroup(CityWorldLayout.roadSegments, buffers, castShadows = false, receiveShadows = true, quality = quality)
+        if (!yieldIfActive()) return@coroutineScope
 
         // 3. Textured dense city skyline, mid-rises, apartments, malls, supermarkets, warehouses, hotels & retail shops
         val buildingCast = quality != GraphicsQuality.LOW
@@ -211,6 +237,8 @@ class DrivingWorldScene(
             quality = quality,
             textures = phase2Textures
         )
+        if (!yieldIfActive()) return@coroutineScope
+
         mountTintedBuildings(
             placements = CityWorldLayout.buildings,
             buffers = buffers,
@@ -226,14 +254,14 @@ class DrivingWorldScene(
             castShadows = buildingCast,
             debugName = "urban_shade_trees"
         )
-        streetLightInstancedAsset = mountPropGroup(
+        streetLightInstancedResult = mountPropGroup(
             CityWorldLayout.streetLights,
             buffers,
             castShadows = false,
             receiveShadows = false,
             quality = quality
         )
-        trafficLightInstancedAsset = mountPropGroup(
+        trafficLightInstancedResult = mountPropGroup(
             CityWorldLayout.trafficLights,
             buffers,
             castShadows = false,
@@ -245,10 +273,12 @@ class DrivingWorldScene(
             mountPropGroup(CityWorldLayout.c2Bollards, buffers, castShadows = false, receiveShadows = true, quality = quality)
             mountPropGroup(CityWorldLayout.c2AcUnits, buffers, castShadows = false, receiveShadows = true, quality = quality)
         }
+        if (!yieldIfActive()) return@coroutineScope
 
         // 3b. Perimeter barriers & living street environment (parked cars, benches, waste bins, duka stalls, planters, billboards)
         mountPerimeterBarriers()
         mountLivingStreetProps(buildingCast, quality)
+        if (!yieldIfActive()) return@coroutineScope
 
         // 4. Fuel pads & color-coded City POI Landmark Beacons (Safe House, Garage, Weapon Shop, Gym, Stores, Police HQ)
         CityWorldLayout.fuelZones.forEachIndexed { idx, zone ->
@@ -306,8 +336,10 @@ class DrivingWorldScene(
             sceneGraph.setTransform(beacon.root, 0f, -40f, 0f)
         }
 
-        // 6. Pooled skid marks, tire/dust/damage smoke & collision impact sparks
-        tireEffectsPool.initPool()
+        if (!yieldIfActive()) return@coroutineScope
+
+        // 6. Pooled skid marks, tire/dust/damage smoke, collision sparks, nitro flames, hood fire & rain
+        tireEffectsPool.initPool(vfxTextures)
 
         // 7. Player Vehicle + procedural wheel rims / Daladala overlay / dynamic lamp pods + grounded contact shadow
         buffers[playerSpec.assetRelativePath]?.let { buf ->
@@ -337,6 +369,7 @@ class DrivingWorldScene(
             sceneGraph.attachAsset(shadow)
             sceneGraph.setTransform(shadow.root, 0f, -40f, 0f)
         }
+        if (!yieldIfActive()) return@coroutineScope
 
         // 8. Player On-Foot Character (Phase 2 East African protagonist + smooth animations + chest emblem + shadow)
         val heroBuf = buffers[PLAYER_HERO_PATH] ?: buffers[PLAYER_FALLBACK_PATH]
@@ -389,6 +422,7 @@ class DrivingWorldScene(
                 sceneGraph.setTransform(npc.root, 0f, -40f, 0f)
             }
         }
+        if (!yieldIfActive()) return@coroutineScope
 
         // 8b. Story Briefcase Pickup & Story Target/Convoy Vehicle
         loader.createAndUploadAsset(
@@ -419,30 +453,31 @@ class DrivingWorldScene(
                 sceneGraph.setTransform(sv.root, 0f, -40f, 0f, scale = 2.35f)
             }
 
-            // 8c. Police Interceptor Pool (black-suv + flashing red/blue lightbars + contact shadows)
+            // 8c. Police Interceptor Pool (instanced black-suv + flashing lightbars + contact shadows)
             val darkPolice = PaintColorOption("police_navy", "Police", "Polisi", 0.08f, 0.12f, 0.24f)
-            repeat(PolicePursuitManager.MAX_UNITS) { idx ->
-                loader.createAndUploadAsset(
-                    suvBuf.duplicate(),
-                    castShadows = buildingCast,
-                    receiveShadows = true,
-                    debugName = "police_suv_$idx"
-                ).getOrNull()?.let { pAsset ->
-                    policeAssets.add(pAsset)
-                    VehicleMaterialStyler.applyProceduralAccessoryPaint(pAsset, darkPolice, PaintFinish.GLOSS)
-                    sceneGraph.attachAsset(pAsset)
-                    sceneGraph.setTransform(pAsset.root, 0f, -40f, 0f, scale = 2.3f)
-
-                    loader.createAndUploadAsset(
-                        GlbProceduralGeometry.buildPoliceLightbarGlb(),
-                        castShadows = false,
-                        receiveShadows = false,
-                        debugName = "police_bar_$idx"
-                    ).getOrNull()?.let { bar ->
-                        policeLightbars.add(bar)
-                        sceneGraph.attachAsset(bar)
-                        sceneGraph.setTransform(bar.root, 0f, -40f, 0f)
-                    }
+            policeSuvInstanced = loader.createInstancedAsset(
+                buffer = suvBuf.duplicate(),
+                count = PolicePursuitManager.MAX_UNITS,
+                castShadows = buildingCast,
+                receiveShadows = true,
+                debugName = "police_suvs"
+            ).getOrNull()?.also { res ->
+                sceneGraph.attachInstancedAsset(res.asset, res.instances)
+                res.instances.forEach { inst ->
+                    VehicleMaterialStyler.applyProceduralAccessoryPaint(inst, darkPolice, PaintFinish.GLOSS)
+                    sceneGraph.setTransform(inst.root, 0f, -40f, 0f, scale = 2.3f)
+                }
+            }
+            policeLightbarInstanced = loader.createInstancedAsset(
+                buffer = GlbProceduralGeometry.buildPoliceLightbarGlb(),
+                count = PolicePursuitManager.MAX_UNITS,
+                castShadows = false,
+                receiveShadows = false,
+                debugName = "police_lightbars"
+            ).getOrNull()?.also { res ->
+                sceneGraph.attachInstancedAsset(res.asset, res.instances)
+                res.instances.forEach { inst ->
+                    sceneGraph.setTransform(inst.root, 0f, -40f, 0f)
                 }
             }
             policeShadowInstanced = loader.createInstancedAsset(
@@ -456,38 +491,57 @@ class DrivingWorldScene(
                 res.instances.forEach { sceneGraph.setTransform(it.root, 0f, -40f, 0f) }
             }
         }
+        if (!yieldIfActive()) return@coroutineScope
 
-        // 9. AI Traffic Vehicles (+ boda-bodas, varied PBR colors, Daladala roof route board, & instanced contact shadows)
-        trafficAgents.forEachIndexed { idx, agent ->
-            val trafficBuf = if (agent.assetPath.startsWith("procedural://boda_boda")) {
-                if (idx % 2 == 0) CityArchitectureGlbBuilder.buildBodaBodaGlb(0.92f, 0.46f, 0.08f)
-                else CityArchitectureGlbBuilder.buildBodaBodaGlb(0.10f, 0.54f, 0.80f)
+        // 9. AI Traffic Vehicles (shared instanced GLBs + per-instance paint + Daladala roof boards + shadows)
+        val indexedTraffic = trafficAgents.mapIndexed { idx, agent ->
+            val groupKey = if (agent.assetPath.startsWith("procedural://boda_boda")) {
+                "boda_${idx % 2}"
             } else {
-                buffers[agent.assetPath]?.duplicate()
+                agent.assetPath
             }
-            trafficBuf?.let { buf ->
-                loader.createAndUploadAsset(
-                    buf,
-                    castShadows = buildingCast,
-                    receiveShadows = true,
-                    debugName = agent.id
-                ).getOrNull()?.let { asset ->
-                    trafficAssets[agent.id] = asset
-                    sceneGraph.attachAsset(asset)
-                    sceneGraph.setTransform(asset.root, agent.x, agent.y, agent.z, agent.yawDeg, scale = agent.scale)
-                    if (!agent.isBodaBoda) {
-                        VehicleMaterialStyler.applyAiTrafficVariation(asset, agent.id)
-                    }
+            groupKey to agent
+        }
+        indexedTraffic.groupBy({ it.first }, { it.second }).forEach { (groupKey, groupAgents) ->
+            val buf = when (groupKey) {
+                "boda_0" -> CityArchitectureGlbBuilder.buildBodaBodaGlb(0.92f, 0.46f, 0.08f)
+                "boda_1" -> CityArchitectureGlbBuilder.buildBodaBodaGlb(0.10f, 0.54f, 0.80f)
+                else -> buffers[groupKey]?.duplicate()
+            } ?: return@forEach
 
-                    if (agent.assetPath.contains("angkot-minivan")) {
-                        loader.createAndUploadAsset(
-                            GlbProceduralGeometry.buildDaladalaSignboardGlb(),
-                            debugName = "${agent.id}_daladala_sign"
-                        ).getOrNull()?.let { roofSign ->
-                            trafficRoofOverlays[agent.id] = roofSign
-                            sceneGraph.attachAsset(roofSign)
-                        }
+            loader.createInstancedAsset(
+                buffer = buf,
+                count = groupAgents.size,
+                castShadows = buildingCast,
+                receiveShadows = true,
+                debugName = "traffic_${groupKey.substringAfterLast('/')}"
+            ).getOrNull()?.let { res ->
+                instancedAssets.add(res)
+                sceneGraph.attachInstancedAsset(res.asset, res.instances)
+                res.instances.forEachIndexed { i, inst ->
+                    val agent = groupAgents[i]
+                    trafficAssets[agent.id] = inst
+                    sceneGraph.setTransform(inst.root, agent.x, agent.y, agent.z, agent.yawDeg, scale = agent.scale)
+                    if (!agent.isBodaBoda) {
+                        VehicleMaterialStyler.applyAiTrafficVariation(inst, agent.id)
                     }
+                }
+            }
+        }
+        val daladalas = trafficAgents.filter { it.assetPath.contains("angkot-minivan") }
+        if (daladalas.isNotEmpty()) {
+            loader.createInstancedAsset(
+                buffer = GlbProceduralGeometry.buildDaladalaSignboardGlb(),
+                count = daladalas.size,
+                castShadows = false,
+                receiveShadows = false,
+                debugName = "traffic_daladala_signs"
+            ).getOrNull()?.let { res ->
+                instancedAssets.add(res)
+                sceneGraph.attachInstancedAsset(res.asset, res.instances)
+                res.instances.forEachIndexed { i, inst ->
+                    val agent = daladalas[i]
+                    trafficRoofOverlays[agent.id] = inst
                 }
             }
         }
@@ -503,86 +557,102 @@ class DrivingWorldScene(
                 res.instances.forEach { sceneGraph.setTransform(it.root, 0f, -40f, 0f) }
             }
         }
+        if (!yieldIfActive()) return@coroutineScope
 
-        // 10. Sidewalk Pedestrians (diverse Phase 2 NPCs with cached clip indices for LOD updates)
-        pedestrians.forEach { ped ->
-            var usedFallback = false
-            var pedAsset: FilamentAsset? = null
+        // 10. Sidewalk Pedestrians (instanced per unique model to cut GPU texture memory by >80%)
+        val mountedPedById = LinkedHashMap<String, MountedPedestrianAsset>(pedestrians.size)
+        val fallbackQueue = mutableListOf<PedestrianAgentState>()
 
-            if (!failedAssetPaths.contains(ped.route.relativePath)) {
-                pedAsset = buffers[ped.route.relativePath]?.let { buf ->
-                    loader.createAndUploadAsset(
-                        buf.duplicate(),
-                        castShadows = false,
-                        receiveShadows = false,
-                        debugName = "${ped.id}_${ped.route.relativePath.substringAfterLast('/')}"
-                    ).getOrNull()
-                }
-                if (pedAsset == null) {
-                    failedAssetPaths.add(ped.route.relativePath)
-                    Log.w(
-                        TAG,
-                        "Pedestrian GLB failed decoder (${ped.route.relativePath}); falling back to ${ped.route.fallbackPath}"
-                    )
-                }
-            }
-
-            if (pedAsset == null) {
-                usedFallback = true
-                pedestrianFallbackTriggered = true
-                pedAsset = buffers[ped.route.fallbackPath]?.let { fbBuf ->
-                    loader.createAndUploadAsset(
-                        fbBuf.duplicate(),
-                        castShadows = false,
-                        receiveShadows = false,
-                        debugName = "${ped.id}_fallback"
-                    ).getOrNull()
-                }
-            }
-
-            if (pedAsset != null) {
-                val isPhase2 = !usedFallback && ped.route.relativePath.contains("phase2/")
+        fun registerPedestrianInstances(
+            group: List<PedestrianAgentState>,
+            res: InstancedGlbResult,
+            usedFallback: Boolean,
+            modelPath: String
+        ) {
+            instancedAssets.add(res)
+            sceneGraph.attachInstancedAsset(res.asset, res.instances)
+            val isPhase2 = !usedFallback && modelPath.contains("phase2/")
+            res.instances.forEachIndexed { i, inst ->
+                val ped = group[i]
                 CharacterMaterialStyler.applyNpcVariant(
-                    asset = pedAsset,
+                    instance = inst,
                     npcId = "${ped.id}_${ped.route.relativePath}",
                     isPhase2Model = isPhase2
                 )
-                val anim = pedAsset.instance.animator
+                val anim = inst.animator
                 fun findClip(name: String, alt: String = "walk"): Int {
                     val count = anim.animationCount
                     if (count <= 0) return 0
-                    for (i in 0 until count) {
-                        if (anim.getAnimationName(i).equals(name, ignoreCase = true)) return i
+                    for (cIdx in 0 until count) {
+                        if (anim.getAnimationName(cIdx).equals(name, ignoreCase = true)) return cIdx
                     }
-                    for (i in 0 until count) {
-                        if (anim.getAnimationName(i).contains(alt, ignoreCase = true)) return i
+                    for (cIdx in 0 until count) {
+                        if (anim.getAnimationName(cIdx).contains(alt, ignoreCase = true)) return cIdx
                     }
                     return 0
                 }
-                pedestrianAssets.add(
-                    MountedPedestrianAsset(
-                        agentId = ped.id,
-                        asset = pedAsset,
-                        usedFallback = usedFallback,
-                        idleClipIdx = findClip("Idle", "idle"),
-                        walkClipIdx = findClip("Walk", "walk"),
-                        runClipIdx = findClip("Run", "walk"),
-                        interactClipIdx = findClip("Interact", "idle")
-                    )
+                mountedPedById[ped.id] = MountedPedestrianAsset(
+                    agentId = ped.id,
+                    instance = inst,
+                    usedFallback = usedFallback,
+                    idleClipIdx = findClip("Idle", "idle"),
+                    walkClipIdx = findClip("Walk", "walk"),
+                    runClipIdx = findClip("Run", "walk"),
+                    interactClipIdx = findClip("Interact", "idle")
                 )
-                sceneGraph.attachAsset(pedAsset)
-                sceneGraph.setTransform(pedAsset.root, ped.x, 0.05f, ped.z + ped.avoidShiftZ, ped.yawDeg, scale = ped.route.scale)
+                sceneGraph.setTransform(inst.root, ped.x, 0.05f, ped.z + ped.avoidShiftZ, ped.yawDeg, scale = ped.route.scale)
             }
         }
+
+        pedestrians.groupBy { it.route.relativePath }.forEach { (path, group) ->
+            val buf = if (!failedAssetPaths.contains(path)) buffers[path] else null
+            val res = buf?.let {
+                loader.createInstancedAsset(
+                    buffer = it.duplicate(),
+                    count = group.size,
+                    castShadows = false,
+                    receiveShadows = false,
+                    debugName = "peds_${path.substringAfterLast('/')}"
+                ).getOrNull()
+            }
+            if (res != null) {
+                registerPedestrianInstances(group, res, usedFallback = false, modelPath = path)
+            } else {
+                failedAssetPaths.add(path)
+                Log.w(TAG, "Pedestrian GLB failed decoder ($path); queueing fallback")
+                fallbackQueue.addAll(group)
+            }
+        }
+
+        if (fallbackQueue.isNotEmpty()) {
+            pedestrianFallbackTriggered = true
+            fallbackQueue.groupBy { it.route.fallbackPath }.forEach { (fbPath, group) ->
+                val fbBuf = buffers[fbPath] ?: return@forEach
+                loader.createInstancedAsset(
+                    buffer = fbBuf.duplicate(),
+                    count = group.size,
+                    castShadows = false,
+                    receiveShadows = false,
+                    debugName = "peds_fallback_${fbPath.substringAfterLast('/')}"
+                ).getOrNull()?.let { res ->
+                    registerPedestrianInstances(group, res, usedFallback = true, modelPath = fbPath)
+                }
+            }
+        }
+
+        for (ped in pedestrians) {
+            mountedPedById[ped.id]?.let { pedestrianAssets.add(it) }
+        }
+        if (!yieldIfActive()) return@coroutineScope
 
         applyTimeOfDay(initialTimeOfDay)
     }
 
     fun applyTimeOfDay(timeOfDay: TimeOfDay) {
         currentTimeOfDay = timeOfDay
-        VehicleMaterialStyler.updateCityArchitectureLighting(architecturalAssets, timeOfDay)
-        streetLightInstancedAsset?.let { sl ->
-            VehicleMaterialStyler.updateStreetLightsGlow(sl, timeOfDay)
+        VehicleMaterialStyler.updateCityArchitectureLightingInstances(architecturalInstances, timeOfDay)
+        streetLightInstancedResult?.let { sl ->
+            VehicleMaterialStyler.updateStreetLightsGlow(sl.instances, timeOfDay)
         }
     }
 
@@ -691,21 +761,21 @@ class DrivingWorldScene(
         } else {
             placements
         }
-        filtered.groupBy { it.archetype to (it.variant % 4) }.forEach { (key, group) ->
-            val (archetype, variant) = key
-            val glb = CityArchitectureGlbBuilder.buildArchetypeGlb(archetype, variant, textures)
+        filtered.groupBy { it.archetype }.forEach { (archetype, group) ->
+            val glb = CityArchitectureGlbBuilder.buildArchetypeGlb(archetype, 0, textures)
             loader.createInstancedAsset(
                 buffer = glb,
                 count = group.size,
                 castShadows = castShadows,
                 receiveShadows = true,
-                debugName = "${archetype.id}_v$variant"
+                debugName = archetype.id
             ).getOrNull()?.let { result ->
                 instancedAssets.add(result)
-                architecturalAssets.add(result.asset)
+                architecturalInstances.addAll(result.instances)
                 sceneGraph.attachInstancedAsset(result.asset, result.instances)
                 result.instances.forEachIndexed { idx, inst ->
                     val b = group[idx]
+                    VehicleMaterialStyler.applyArchitectureVariantTint(inst, archetype, b.variant)
                     sceneGraph.setTransform(
                         entity = inst.root,
                         x = b.x,
@@ -745,7 +815,7 @@ class DrivingWorldScene(
                 sceneGraph.attachInstancedAsset(result.asset, result.instances)
                 val first = group.first()
                 if (first.tintR != null && first.tintG != null && first.tintB != null) {
-                    VehicleMaterialStyler.applyBuildingTint(result.asset, first.tintR, first.tintG, first.tintB)
+                    VehicleMaterialStyler.applyBuildingTint(result.instances, first.tintR, first.tintG, first.tintB)
                 }
                 result.instances.forEachIndexed { idx, inst ->
                     val p = group[idx]
@@ -855,17 +925,18 @@ class DrivingWorldScene(
         playerSpec: VehicleSpec,
         signalPhase: TrafficSignalPhase,
         customWaypoint: Pair<Float, Float>? = null,
-        cameraMode: CameraViewMode = CameraViewMode.CHASE
+        cameraMode: CameraViewMode = CameraViewMode.CHASE,
+        weatherMode: WeatherMode = WeatherMode.CLEAR
     ) {
         lodFrameCounter++
         if (lastSignalPhase != signalPhase) {
             lastSignalPhase = signalPhase
-            trafficLightInstancedAsset?.let { asset ->
-                VehicleMaterialStyler.updateTrafficSignalLens(asset, signalPhase)
+            trafficLightInstancedResult?.let { res ->
+                VehicleMaterialStyler.updateTrafficSignalLens(res.instances, signalPhase)
             }
         }
 
-        tireEffectsPool.update(dt, playerState, playerSpec)
+        tireEffectsPool.update(dt, playerState, playerSpec, weatherMode)
 
         playerVehicleShadowAsset?.let { shadow ->
             sceneGraph.setTransform(
@@ -1052,24 +1123,26 @@ class DrivingWorldScene(
         }
 
         // Police Pursuit Interceptors + Animated Flashing Red/Blue Lightbars + contact shadows
-        for (i in policeAssets.indices) {
+        for (i in 0 until PolicePursuitManager.MAX_UNITS) {
             val u = policeState.units.getOrNull(i)
-            val pAsset = policeAssets[i]
-            val barAsset = policeLightbars.getOrNull(i)
+            val pInst = policeSuvInstanced?.instances?.getOrNull(i)
+            val barInst = policeLightbarInstanced?.instances?.getOrNull(i)
             val pShadow = policeShadowInstanced?.instances?.getOrNull(i)
             if (u != null && u.active) {
-                sceneGraph.setTransform(
-                    entity = pAsset.root,
-                    x = u.x,
-                    y = 0.98f,
-                    z = u.z,
-                    yawDeg = u.yawDeg,
-                    scale = 2.3f
-                )
+                pInst?.let {
+                    sceneGraph.setTransform(
+                        entity = it.root,
+                        x = u.x,
+                        y = 0.98f,
+                        z = u.z,
+                        yawDeg = u.yawDeg,
+                        scale = 2.3f
+                    )
+                }
                 pShadow?.let { sh ->
                     sceneGraph.setTransform(sh.root, u.x, 0.02f, u.z, yawDeg = u.yawDeg, scale = 1.0f)
                 }
-                barAsset?.let { bar ->
+                barInst?.let { bar ->
                     val flashYaw = if (policeState.lightFlashRedSide) u.yawDeg else (u.yawDeg + 180f) % 360f
                     sceneGraph.setTransform(
                         entity = bar.root,
@@ -1081,23 +1154,35 @@ class DrivingWorldScene(
                     )
                 }
             } else {
-                sceneGraph.setTransform(pAsset.root, 0f, -40f, 0f)
+                pInst?.let { sceneGraph.setTransform(it.root, 0f, -40f, 0f) }
                 pShadow?.let { sceneGraph.setTransform(it.root, 0f, -40f, 0f) }
-                barAsset?.let { sceneGraph.setTransform(it.root, 0f, -40f, 0f) }
+                barInst?.let { sceneGraph.setTransform(it.root, 0f, -40f, 0f) }
             }
         }
 
-        // AI Traffic Vehicles + contact shadows
+        // AI Traffic Vehicles + contact shadows + braking/indicator lamps
+        val aiHeadlightsOn = currentTimeOfDay != TimeOfDay.DAYLIGHT
+        val blinkOn = ((lodFrameCounter / 18) % 2) == 0
         trafficAgents.forEachIndexed { idx, agent ->
-            trafficAssets[agent.id]?.let { asset ->
+            trafficAssets[agent.id]?.let { inst ->
                 sceneGraph.setTransform(
-                    entity = asset.root,
+                    entity = inst.root,
                     x = agent.x,
                     y = agent.y,
                     z = agent.z,
                     yawDeg = agent.yawDeg,
                     scale = agent.scale
                 )
+                if ((lodFrameCounter + idx) % 4 == 0) {
+                    VehicleMaterialStyler.updateVehicleEmissiveLamps(
+                        instance = inst,
+                        headlightsOn = aiHeadlightsOn,
+                        braking = agent.isBraking,
+                        reversing = false,
+                        leftSignalBlinkOn = agent.isTurningLeft && blinkOn,
+                        rightSignalBlinkOn = agent.isTurningRight && blinkOn
+                    )
+                }
             }
             trafficShadowInstanced?.instances?.getOrNull(idx)?.let { sh ->
                 sceneGraph.setTransform(
@@ -1136,12 +1221,12 @@ class DrivingWorldScene(
 
             // Beyond 115m: park off-screen & skip bone updates
             if (distSq > 115f * 115f) {
-                sceneGraph.setTransform(mounted.asset.root, 0f, -40f, 0f)
+                sceneGraph.setTransform(mounted.instance.root, 0f, -40f, 0f)
                 continue
             }
 
             sceneGraph.setTransform(
-                entity = mounted.asset.root,
+                entity = mounted.instance.root,
                 x = ped.x,
                 y = 0.05f,
                 z = (ped.z + ped.avoidShiftZ).coerceIn(-CityWorldLayout.WORLD_LIMIT, CityWorldLayout.WORLD_LIMIT),
@@ -1154,7 +1239,7 @@ class DrivingWorldScene(
                 continue
             }
 
-            val animator = mounted.asset.instance.animator
+            val animator = mounted.instance.animator
             if (animator.animationCount > 0) {
                 val clipIdx = when (ped.behaviorState) {
                     PedestrianBehaviorState.FLEEING -> mounted.runClipIdx
@@ -1236,8 +1321,8 @@ class DrivingWorldScene(
         castShadows: Boolean,
         receiveShadows: Boolean,
         quality: GraphicsQuality
-    ): FilamentAsset? {
-        var firstMounted: FilamentAsset? = null
+    ): InstancedGlbResult? {
+        var firstMounted: InstancedGlbResult? = null
         placements.groupBy { it.relativePath }.forEach { (path, group) ->
             val buf = buffers[path] ?: return@forEach
             val activePlacements = if (quality == GraphicsQuality.LOW) {
@@ -1255,7 +1340,7 @@ class DrivingWorldScene(
                 debugName = path
             ).getOrNull()?.let { result ->
                 instancedAssets.add(result)
-                if (firstMounted == null) firstMounted = result.asset
+                if (firstMounted == null) firstMounted = result
                 sceneGraph.attachInstancedAsset(result.asset, result.instances)
                 result.instances.forEachIndexed { idx, instance ->
                     val p = activePlacements[idx]
@@ -1274,6 +1359,7 @@ class DrivingWorldScene(
     }
 
     fun release() {
+        isReleased = true
         tireEffectsPool.release()
 
         checkpointBeacon?.let { sceneGraph.detachAsset(it); loader.destroyAsset(it) }
@@ -1297,6 +1383,18 @@ class DrivingWorldScene(
         }
         policeShadowInstanced = null
 
+        policeSuvInstanced?.let {
+            sceneGraph.detachInstancedAsset(it.asset, it.instances)
+            loader.destroyAsset(it.asset)
+        }
+        policeSuvInstanced = null
+
+        policeLightbarInstanced?.let {
+            sceneGraph.detachInstancedAsset(it.asset, it.instances)
+            loader.destroyAsset(it.asset)
+        }
+        policeLightbarInstanced = null
+
         tanzaniaBadgeAsset?.let { sceneGraph.detachAsset(it); loader.destroyAsset(it) }
         tanzaniaBadgeAsset = null
 
@@ -1309,12 +1407,6 @@ class DrivingWorldScene(
         storyVehicleAsset?.let { sceneGraph.detachAsset(it); loader.destroyAsset(it) }
         storyVehicleAsset = null
 
-        policeAssets.forEach { sceneGraph.detachAsset(it); loader.destroyAsset(it) }
-        policeAssets.clear()
-
-        policeLightbars.forEach { sceneGraph.detachAsset(it); loader.destroyAsset(it) }
-        policeLightbars.clear()
-
         playerAttachments.forEach { sceneGraph.detachAsset(it); loader.destroyAsset(it) }
         playerAttachments.clear()
 
@@ -1324,23 +1416,18 @@ class DrivingWorldScene(
         playerCharacterAsset?.let { sceneGraph.detachAsset(it); loader.destroyAsset(it) }
         playerCharacterAsset = null
 
-        trafficRoofOverlays.values.forEach { sceneGraph.detachAsset(it); loader.destroyAsset(it) }
         trafficRoofOverlays.clear()
-
-        trafficAssets.values.forEach { sceneGraph.detachAsset(it); loader.destroyAsset(it) }
         trafficAssets.clear()
-
-        pedestrianAssets.forEach { sceneGraph.detachAsset(it.asset); loader.destroyAsset(it.asset) }
         pedestrianAssets.clear()
+        architecturalInstances.clear()
 
-        architecturalAssets.clear()
         instancedAssets.forEach { sceneGraph.detachInstancedAsset(it.asset, it.instances); loader.destroyAsset(it.asset) }
         instancedAssets.clear()
 
         singleAssets.forEach { sceneGraph.detachAsset(it); loader.destroyAsset(it) }
         singleAssets.clear()
-        streetLightInstancedAsset = null
-        trafficLightInstancedAsset = null
+        streetLightInstancedResult = null
+        trafficLightInstancedResult = null
     }
 }
 

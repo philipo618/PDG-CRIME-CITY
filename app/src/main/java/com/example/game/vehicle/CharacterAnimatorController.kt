@@ -18,8 +18,13 @@ class CharacterAnimatorController {
 
     private var boundAsset: FilamentAsset? = null
     private var spineEntity = 0
+    private var chestEntity = 0
     private var neckEntity = 0
     private var headEntity = 0
+    private var upperArmLEntity = 0
+    private var upperArmREntity = 0
+    private var lowerArmLEntity = 0
+    private var lowerArmREntity = 0
 
     private var currentClipName: String = "idle"
     private var currentClipIdx: Int = -1
@@ -35,8 +40,13 @@ class CharacterAnimatorController {
     fun bindAsset(asset: FilamentAsset) {
         boundAsset = asset
         spineEntity = asset.getFirstEntityByName("Spine")
+        chestEntity = asset.getFirstEntityByName("Chest")
         neckEntity = asset.getFirstEntityByName("Neck")
         headEntity = asset.getFirstEntityByName("Head")
+        upperArmLEntity = asset.getFirstEntityByName("UpperArm_L")
+        upperArmREntity = asset.getFirstEntityByName("UpperArm_R")
+        lowerArmLEntity = asset.getFirstEntityByName("LowerArm_L")
+        lowerArmREntity = asset.getFirstEntityByName("LowerArm_R")
         reset()
     }
 
@@ -111,17 +121,21 @@ class CharacterAnimatorController {
             }
         }
 
-        // Subtle procedural spine lean & head look-ahead during movement/dialogue
+        // Subtle procedural spine lean, relaxed idle breathing/arm posture & head look-ahead
         val tm = engine.transformManager
+        val isIdleStand = targetClip.equals("Idle", true)
+        if (isIdleStand) {
+            val breathPhase = sin((state.charAnimTimeSec * 2.1f).toDouble()).toFloat()
+            applyLocalBoneEuler(tm, chestEntity, pitchDeg = breathPhase * 1.4f, yawDeg = 0f, rollDeg = 0f)
+            applyLocalBoneEuler(tm, upperArmLEntity, pitchDeg = 0f, yawDeg = 0f, rollDeg = -(5.5f + breathPhase * 0.8f))
+            applyLocalBoneEuler(tm, upperArmREntity, pitchDeg = 0f, yawDeg = 0f, rollDeg = +(5.5f + breathPhase * 0.8f))
+            applyLocalBoneEuler(tm, lowerArmLEntity, pitchDeg = 8.0f, yawDeg = 0f, rollDeg = 0f)
+            applyLocalBoneEuler(tm, lowerArmREntity, pitchDeg = 8.0f, yawDeg = 0f, rollDeg = 0f)
+        }
+
         val turnLeanDeg = (state.charTurnRateDegPerSec * 0.06f).coerceIn(-12f, 12f)
         if (spineEntity != 0 && kotlin.math.abs(turnLeanDeg) > 0.6f && state.charSpeedMs > 0.3f) {
-            val inst = tm.getInstance(spineEntity)
-            if (inst != 0) {
-                tm.getTransform(inst, boneTmpMat)
-                Matrix.setRotateM(boneRotMat, 0, -turnLeanDeg, 0f, 0f, 1f)
-                Matrix.multiplyMM(boneCombinedMat, 0, boneTmpMat, 0, boneRotMat, 0)
-                tm.setTransform(inst, boneCombinedMat)
-            }
+            applyLocalBoneEuler(tm, spineEntity, pitchDeg = 0f, yawDeg = 0f, rollDeg = -turnLeanDeg)
         }
         if (headEntity != 0) {
             val lookYaw = (state.charTurnRateDegPerSec * 0.10f).coerceIn(-18f, 18f)
@@ -131,18 +145,30 @@ class CharacterAnimatorController {
                 0f
             }
             if (kotlin.math.abs(lookYaw) > 0.5f || kotlin.math.abs(talkNod) > 0.2f) {
-                val inst = tm.getInstance(headEntity)
-                if (inst != 0) {
-                    tm.getTransform(inst, boneTmpMat)
-                    Matrix.setRotateM(boneRotMat, 0, lookYaw, 0f, 1f, 0f)
-                    Matrix.rotateM(boneRotMat, 0, talkNod, 1f, 0f, 0f)
-                    Matrix.multiplyMM(boneCombinedMat, 0, boneTmpMat, 0, boneRotMat, 0)
-                    tm.setTransform(inst, boneCombinedMat)
-                }
+                applyLocalBoneEuler(tm, headEntity, pitchDeg = talkNod, yawDeg = lookYaw, rollDeg = 0f)
             }
         }
 
         animator.updateBoneMatrices()
+    }
+
+    private fun applyLocalBoneEuler(
+        tm: com.google.android.filament.TransformManager,
+        entity: Int,
+        pitchDeg: Float,
+        yawDeg: Float,
+        rollDeg: Float
+    ) {
+        if (entity == 0) return
+        val inst = tm.getInstance(entity)
+        if (inst == 0) return
+        tm.getTransform(inst, boneTmpMat)
+        Matrix.setIdentityM(boneRotMat, 0)
+        if (yawDeg != 0f) Matrix.rotateM(boneRotMat, 0, yawDeg, 0f, 1f, 0f)
+        if (pitchDeg != 0f) Matrix.rotateM(boneRotMat, 0, pitchDeg, 1f, 0f, 0f)
+        if (rollDeg != 0f) Matrix.rotateM(boneRotMat, 0, rollDeg, 0f, 0f, 1f)
+        Matrix.multiplyMM(boneCombinedMat, 0, boneTmpMat, 0, boneRotMat, 0)
+        tm.setTransform(inst, boneCombinedMat)
     }
 
     fun updateSeatedDriverAnimation(

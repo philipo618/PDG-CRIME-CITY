@@ -5,9 +5,11 @@ import com.example.game.vehicle.PaintColorOption
 import com.example.game.vehicle.PaintFinish
 import com.example.game.vehicle.VehicleCustomizationCatalog
 import com.example.game.vehicle.VehicleSpec
+import com.example.utils.BuildingArchetype
 import com.google.android.filament.Colors
 import com.google.android.filament.MaterialInstance
 import com.google.android.filament.gltfio.FilamentAsset
+import com.google.android.filament.gltfio.FilamentInstance
 
 /**
  * Safely applies custom vehicle paint colors, PBR material finishes (Metallic/Gloss/Matte/Pearl),
@@ -92,7 +94,15 @@ object VehicleMaterialStyler {
         color: PaintColorOption,
         finish: PaintFinish
     ) {
-        val materials = runCatching { asset.instance.materialInstances }.getOrNull() ?: return
+        applyProceduralAccessoryPaint(asset.instance, color, finish)
+    }
+
+    fun applyProceduralAccessoryPaint(
+        instance: FilamentInstance,
+        color: PaintColorOption,
+        finish: PaintFinish
+    ) {
+        val materials = runCatching { instance.materialInstances }.getOrNull() ?: return
         for (mi in materials) {
             safeSetColor(mi, "baseColorFactor", color.r, color.g, color.b, 1.0f)
             safeSetFloat(mi, "metallicFactor", finish.metallic)
@@ -101,8 +111,12 @@ object VehicleMaterialStyler {
     }
 
     fun applyAiTrafficVariation(asset: FilamentAsset, agentId: String) {
+        applyAiTrafficVariation(asset.instance, agentId)
+    }
+
+    fun applyAiTrafficVariation(instance: FilamentInstance, agentId: String) {
         val (color, finish) = VehicleCustomizationCatalog.deterministicAiAppearance(agentId)
-        val materials = runCatching { asset.instance.materialInstances }.getOrNull() ?: return
+        val materials = runCatching { instance.materialInstances }.getOrNull() ?: return
         val hasNamedPaint = materials.any { mi ->
             mi.name.orEmpty().lowercase().startsWith("paint")
         }
@@ -129,6 +143,78 @@ object VehicleMaterialStyler {
         }
     }
 
+    fun applyArchitectureVariantTint(
+        instance: FilamentInstance,
+        archetype: BuildingArchetype,
+        variant: Int
+    ) {
+        val materials = runCatching { instance.materialInstances }.getOrNull() ?: return
+        val v = variant.coerceAtLeast(0)
+        val facadeTint: FloatArray? = when (archetype) {
+            BuildingArchetype.SKYSCRAPER_GLASS -> when (v % 3) {
+                0 -> floatArrayOf(0.56f, 0.62f, 0.69f)
+                1 -> floatArrayOf(0.42f, 0.49f, 0.58f)
+                else -> floatArrayOf(0.72f, 0.66f, 0.58f)
+            }
+            BuildingArchetype.HIGHRISE_TOWER -> when (v % 3) {
+                0 -> floatArrayOf(0.76f, 0.66f, 0.54f)
+                1 -> floatArrayOf(0.50f, 0.56f, 0.64f)
+                else -> floatArrayOf(0.72f, 0.50f, 0.36f)
+            }
+            BuildingArchetype.OFFICE_MIDRISE -> when (v % 3) {
+                0 -> floatArrayOf(0.76f, 0.72f, 0.64f)
+                1 -> floatArrayOf(0.58f, 0.66f, 0.74f)
+                else -> floatArrayOf(0.74f, 0.58f, 0.44f)
+            }
+            BuildingArchetype.APARTMENT_BLOCK -> when (v % 4) {
+                0 -> floatArrayOf(0.84f, 0.65f, 0.46f)
+                1 -> floatArrayOf(0.82f, 0.46f, 0.34f)
+                2 -> floatArrayOf(0.76f, 0.71f, 0.60f)
+                else -> floatArrayOf(0.54f, 0.70f, 0.64f)
+            }
+            BuildingArchetype.RESIDENTIAL_HOUSE -> when (v % 4) {
+                0 -> floatArrayOf(0.84f, 0.73f, 0.56f)
+                1 -> floatArrayOf(0.68f, 0.78f, 0.72f)
+                2 -> floatArrayOf(0.82f, 0.64f, 0.52f)
+                else -> floatArrayOf(0.80f, 0.76f, 0.68f)
+            }
+            BuildingArchetype.HOTEL_TOWER -> if (v % 2 == 0) floatArrayOf(0.78f, 0.73f, 0.64f) else floatArrayOf(0.72f, 0.66f, 0.58f)
+            BuildingArchetype.COMMERCIAL_PLAZA -> if (v % 2 == 0) floatArrayOf(0.72f, 0.66f, 0.58f) else floatArrayOf(0.56f, 0.63f, 0.70f)
+            else -> null
+        }
+        val roofTint: FloatArray? = when (archetype) {
+            BuildingArchetype.RESIDENTIAL_HOUSE -> when (v % 3) {
+                0 -> floatArrayOf(0.68f, 0.28f, 0.19f)
+                1 -> floatArrayOf(0.18f, 0.44f, 0.34f)
+                else -> floatArrayOf(0.22f, 0.34f, 0.50f)
+            }
+            BuildingArchetype.WAREHOUSE_PORT -> if (v % 2 == 0) floatArrayOf(0.38f, 0.45f, 0.52f) else floatArrayOf(0.50f, 0.42f, 0.35f)
+            else -> null
+        }
+        val accentTint: FloatArray? = when (archetype) {
+            BuildingArchetype.SHOPPING_MALL -> when (v % 3) {
+                0 -> floatArrayOf(0.88f, 0.28f, 0.18f)
+                1 -> floatArrayOf(0.08f, 0.54f, 0.76f)
+                else -> floatArrayOf(0.86f, 0.64f, 0.12f)
+            }
+            BuildingArchetype.SUPERMARKET -> if (v % 2 == 0) floatArrayOf(0.10f, 0.58f, 0.32f) else floatArrayOf(0.84f, 0.50f, 0.10f)
+            BuildingArchetype.HOTEL_TOWER -> if (v % 2 == 0) floatArrayOf(0.0f, 0.58f, 0.70f) else floatArrayOf(0.82f, 0.60f, 0.18f)
+            BuildingArchetype.RESTAURANT_BISTRO -> if (v % 2 == 0) floatArrayOf(0.84f, 0.22f, 0.18f) else floatArrayOf(0.12f, 0.56f, 0.36f)
+            else -> null
+        }
+        for (mi in materials) {
+            val lower = mi.name?.lowercase().orEmpty()
+            when {
+                lower == "arch_facade" && facadeTint != null ->
+                    safeSetColor(mi, "baseColorFactor", facadeTint[0], facadeTint[1], facadeTint[2], 1.0f)
+                (lower == "arch_roof" || (archetype == BuildingArchetype.WAREHOUSE_PORT && lower == "arch_steel")) && roofTint != null ->
+                    safeSetColor(mi, "baseColorFactor", roofTint[0], roofTint[1], roofTint[2], 1.0f)
+                (lower == "arch_signage" || lower == "arch_canopy" || lower == "arch_trim") && accentTint != null ->
+                    safeSetColor(mi, "baseColorFactor", accentTint[0], accentTint[1], accentTint[2], 1.0f)
+            }
+        }
+    }
+
     fun updateVehicleEmissiveLamps(
         asset: FilamentAsset,
         headlightsOn: Boolean,
@@ -137,7 +223,25 @@ object VehicleMaterialStyler {
         leftSignalBlinkOn: Boolean,
         rightSignalBlinkOn: Boolean
     ) {
-        val materials = runCatching { asset.instance.materialInstances }.getOrNull() ?: return
+        updateVehicleEmissiveLamps(
+            instance = asset.instance,
+            headlightsOn = headlightsOn,
+            braking = braking,
+            reversing = reversing,
+            leftSignalBlinkOn = leftSignalBlinkOn,
+            rightSignalBlinkOn = rightSignalBlinkOn
+        )
+    }
+
+    fun updateVehicleEmissiveLamps(
+        instance: FilamentInstance,
+        headlightsOn: Boolean,
+        braking: Boolean,
+        reversing: Boolean,
+        leftSignalBlinkOn: Boolean,
+        rightSignalBlinkOn: Boolean
+    ) {
+        val materials = runCatching { instance.materialInstances }.getOrNull() ?: return
         for (mi in materials) {
             val name = mi.name?.trim().orEmpty()
             when {
@@ -171,41 +275,56 @@ object VehicleMaterialStyler {
         asset: FilamentAsset,
         phase: com.example.game.world.TrafficSignalPhase
     ) {
-        val materials = runCatching { asset.instance.materialInstances }.getOrNull() ?: return
-        for (mi in materials) {
-            val lower = mi.name?.lowercase().orEmpty()
-            when {
-                lower.contains("lens_green") -> {
-                    val on = phase == com.example.game.world.TrafficSignalPhase.GREEN_NS ||
-                        phase == com.example.game.world.TrafficSignalPhase.GREEN_EW
-                    safeSetVec3(mi, "emissiveFactor", 0f, if (on) 2.4f else 0.08f, 0f)
-                }
-                lower.contains("lens_yellow") -> {
-                    val on = phase == com.example.game.world.TrafficSignalPhase.YELLOW
-                    safeSetVec3(mi, "emissiveFactor", if (on) 2.4f else 0.08f, if (on) 1.75f else 0.05f, 0f)
-                }
-                lower.contains("lens_red") -> {
-                    val on = phase == com.example.game.world.TrafficSignalPhase.GREEN_EW
-                    safeSetVec3(mi, "emissiveFactor", if (on) 2.4f else 0.08f, 0f, 0f)
+        updateTrafficSignalLens(listOf(asset.instance), phase)
+    }
+
+    fun updateTrafficSignalLens(
+        instances: List<FilamentInstance>,
+        phase: com.example.game.world.TrafficSignalPhase
+    ) {
+        for (inst in instances) {
+            val materials = runCatching { inst.materialInstances }.getOrNull() ?: continue
+            for (mi in materials) {
+                val lower = mi.name?.lowercase().orEmpty()
+                when {
+                    lower.contains("lens_green") -> {
+                        val on = phase == com.example.game.world.TrafficSignalPhase.GREEN_NS ||
+                            phase == com.example.game.world.TrafficSignalPhase.GREEN_EW
+                        safeSetVec3(mi, "emissiveFactor", 0f, if (on) 2.4f else 0.08f, 0f)
+                    }
+                    lower.contains("lens_yellow") -> {
+                        val on = phase == com.example.game.world.TrafficSignalPhase.YELLOW
+                        safeSetVec3(mi, "emissiveFactor", if (on) 2.4f else 0.08f, if (on) 1.75f else 0.05f, 0f)
+                    }
+                    lower.contains("lens_red") -> {
+                        val on = phase == com.example.game.world.TrafficSignalPhase.GREEN_EW
+                        safeSetVec3(mi, "emissiveFactor", if (on) 2.4f else 0.08f, 0f, 0f)
+                    }
                 }
             }
         }
     }
 
     fun applyBuildingTint(asset: FilamentAsset, r: Float, g: Float, b: Float) {
-        val materials = runCatching { asset.instance.materialInstances }.getOrNull() ?: return
-        for (mi in materials) {
-            val lower = mi.name?.lowercase().orEmpty()
-            if (lower.contains("glass") || lower.contains("window") || lower.contains("roof")) continue
-            val blend = 0.52f
-            safeSetColor(
-                mi,
-                "baseColorFactor",
-                (1f - blend) + blend * r,
-                (1f - blend) + blend * g,
-                (1f - blend) + blend * b,
-                1.0f
-            )
+        applyBuildingTint(listOf(asset.instance), r, g, b)
+    }
+
+    fun applyBuildingTint(instances: List<FilamentInstance>, r: Float, g: Float, b: Float) {
+        for (inst in instances) {
+            val materials = runCatching { inst.materialInstances }.getOrNull() ?: continue
+            for (mi in materials) {
+                val lower = mi.name?.lowercase().orEmpty()
+                if (lower.contains("glass") || lower.contains("window") || lower.contains("roof")) continue
+                val blend = 0.52f
+                safeSetColor(
+                    mi,
+                    "baseColorFactor",
+                    (1f - blend) + blend * r,
+                    (1f - blend) + blend * g,
+                    (1f - blend) + blend * b,
+                    1.0f
+                )
+            }
         }
     }
 
@@ -213,10 +332,17 @@ object VehicleMaterialStyler {
         assets: List<FilamentAsset>,
         timeOfDay: com.example.data.local.TimeOfDay
     ) {
+        updateCityArchitectureLightingInstances(assets.map { it.instance }, timeOfDay)
+    }
+
+    fun updateCityArchitectureLightingInstances(
+        instances: List<FilamentInstance>,
+        timeOfDay: com.example.data.local.TimeOfDay
+    ) {
         val isNight = timeOfDay == com.example.data.local.TimeOfDay.NIGHT
         val isSunset = timeOfDay == com.example.data.local.TimeOfDay.SUNSET
-        for (asset in assets) {
-            val materials = runCatching { asset.instance.materialInstances }.getOrNull() ?: continue
+        for (inst in instances) {
+            val materials = runCatching { inst.materialInstances }.getOrNull() ?: continue
             for (mi in materials) {
                 val lower = mi.name?.lowercase().orEmpty()
                 when {
@@ -244,18 +370,27 @@ object VehicleMaterialStyler {
         asset: FilamentAsset,
         timeOfDay: com.example.data.local.TimeOfDay
     ) {
+        updateStreetLightsGlow(listOf(asset.instance), timeOfDay)
+    }
+
+    fun updateStreetLightsGlow(
+        instances: List<FilamentInstance>,
+        timeOfDay: com.example.data.local.TimeOfDay
+    ) {
         val isNight = timeOfDay == com.example.data.local.TimeOfDay.NIGHT
         val isSunset = timeOfDay == com.example.data.local.TimeOfDay.SUNSET
-        val materials = runCatching { asset.instance.materialInstances }.getOrNull() ?: return
-        for (mi in materials) {
-            val lower = mi.name?.lowercase().orEmpty()
-            if (lower.contains("light") || lower.contains("lamp") || lower.contains("bulb") ||
-                lower.contains("glass") || lower.contains("emit")
-            ) {
-                when {
-                    isNight -> safeSetVec3(mi, "emissiveFactor", 2.8f, 2.3f, 1.45f)
-                    isSunset -> safeSetVec3(mi, "emissiveFactor", 1.5f, 1.15f, 0.65f)
-                    else -> safeSetVec3(mi, "emissiveFactor", 0.08f, 0.08f, 0.06f)
+        for (inst in instances) {
+            val materials = runCatching { inst.materialInstances }.getOrNull() ?: continue
+            for (mi in materials) {
+                val lower = mi.name?.lowercase().orEmpty()
+                if (lower.contains("light") || lower.contains("lamp") || lower.contains("bulb") ||
+                    lower.contains("glass") || lower.contains("emit")
+                ) {
+                    when {
+                        isNight -> safeSetVec3(mi, "emissiveFactor", 2.8f, 2.3f, 1.45f)
+                        isSunset -> safeSetVec3(mi, "emissiveFactor", 1.5f, 1.15f, 0.65f)
+                        else -> safeSetVec3(mi, "emissiveFactor", 0.08f, 0.08f, 0.06f)
+                    }
                 }
             }
         }
